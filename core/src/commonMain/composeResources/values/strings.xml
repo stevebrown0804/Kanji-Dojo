@@ -38,6 +38,10 @@
     <string name="common_dashboard_deck_details">Details</string>
     <string name="common_dashboard_deck_edit">Edit</string>
 
+    <string name="moji_dashboard_deck_add_remove">Add/Remove</string>
+    <string name="moji_dashboard_deck_settings">Settings</string>
+    <string name="moji_dashboard_deck_schedule">Schedule</string>
+
     <string name="practice_new_cards_config_title">New cards order</string>
     <string name="practice_new_cards_config_subtitle">Position of new cards in the practice queue</string>
     <string name="practice_new_cards_config_first">First</string>

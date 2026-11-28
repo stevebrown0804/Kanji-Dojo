@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ReadMore
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ButtonDefaults
@@ -62,12 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.stringResource
-import ua.syt0r.kanji.Res
-import ua.syt0r.kanji.common_dashboard_deck_details
-import ua.syt0r.kanji.common_dashboard_deck_edit
 import ua.syt0r.kanji.presentation.common.AppDropdownMenu
-import ua.syt0r.kanji.presentation.common.AppDropdownMenuItem
 import ua.syt0r.kanji.presentation.common.resources.string.resolveString
 import ua.syt0r.kanji.presentation.common.textDp
 import ua.syt0r.kanji.presentation.common.theme.extraColorScheme
@@ -82,8 +75,7 @@ fun <T> DeckDashboardListItem(
     elapsedSinceLastReview: Duration?,
     showNewIndicator: Boolean,
     studyProgress: DeckStudyProgress<T>,
-    onDetailsClick: () -> Unit,
-    onEditClick: () -> Unit,
+    menuContent: @Composable ColumnScope.() -> Unit,
     navigateToPractice: (List<T>) -> Unit
 ) {
 
@@ -109,8 +101,7 @@ fun <T> DeckDashboardListItem(
                 title = title,
                 expanded = expanded,
                 elapsedSinceLastReview = elapsedSinceLastReview,
-                onDetailsClick = onDetailsClick,
-                onEditClick = onEditClick,
+                menuContent = menuContent,
                 indicatorContent = {
                     PendingReviewsCountIndicator(
                         showNewIndicator = showNewIndicator,
@@ -141,8 +132,7 @@ fun RowScope.DeckDashboardListItemHeader(
     title: String,
     expanded: Boolean,
     elapsedSinceLastReview: Duration?,
-    onDetailsClick: () -> Unit,
-    onEditClick: () -> Unit,
+    menuContent: @Composable ColumnScope.() -> Unit,
     indicatorContent: @Composable RowScope.() -> Unit
 ) {
 
@@ -192,26 +182,9 @@ fun RowScope.DeckDashboardListItemHeader(
 
         AppDropdownMenu(
             expanded = showDropdown,
-            onDismissRequest = { showDropdown = false }
-        ) {
-
-            AppDropdownMenuItem(
-                onClick = onDetailsClick,
-                content = {
-                    Icon(Icons.AutoMirrored.Filled.ReadMore, null)
-                    Text(stringResource(Res.string.common_dashboard_deck_details))
-                }
-            )
-
-            AppDropdownMenuItem(
-                onClick = onEditClick,
-                content = {
-                    Icon(Icons.Default.Edit, null)
-                    Text(stringResource(Res.string.common_dashboard_deck_edit))
-                }
-            )
-
-        }
+            onDismissRequest = { showDropdown = false },
+            content = menuContent
+        )
 
     }
 

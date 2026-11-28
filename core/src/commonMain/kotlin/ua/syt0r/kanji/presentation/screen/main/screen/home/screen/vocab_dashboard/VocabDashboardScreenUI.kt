@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReadMore
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -16,6 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import org.jetbrains.compose.resources.stringResource
+import ua.syt0r.kanji.Res
+import ua.syt0r.kanji.common_dashboard_deck_details
+import ua.syt0r.kanji.common_dashboard_deck_edit
+import ua.syt0r.kanji.presentation.common.AppDropdownMenuItem
 import ua.syt0r.kanji.presentation.common.ScreenVocabPracticeType
 import ua.syt0r.kanji.presentation.common.rememberExtraListSpacerState
 import ua.syt0r.kanji.presentation.common.theme.snapSizeTransform
@@ -148,8 +158,16 @@ private fun DeckDashboardListState.addBrowseItems(
             elapsedSinceLastReview = item.elapsedSinceLastReview,
             showNewIndicator = showNewIndicator,
             studyProgress = studyProgress.value,
-            onDetailsClick = { navigateToDetails(item) },
-            onEditClick = { navigateToEdit(item) },
+            menuContent = {
+                AppDropdownMenuItem(onClick = { navigateToDetails(item) }) {
+                    Icon(Icons.AutoMirrored.Filled.ReadMore, null)
+                    Text(stringResource(Res.string.common_dashboard_deck_details))
+                }
+                AppDropdownMenuItem(onClick = { navigateToEdit(item) }) {
+                    Icon(Icons.Default.Edit, null)
+                    Text(stringResource(Res.string.common_dashboard_deck_edit))
+                }
+            },
             navigateToPractice = { navigateToPractice(item, practiceType.value, it) }
         )
 
