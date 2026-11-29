@@ -3,7 +3,9 @@ package ua.syt0r.kanji.presentation.screen.main.screen.practice_common
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Path
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,7 @@ interface CharacterWriterState {
     val configuration: CharacterWriterConfiguration
     val content: State<CharacterWriterContent>
     val progress: State<CharacterWritingProgress>
+    val isFlawless: Boolean
 
     fun submit(inputData: CharacterInputData)
     fun restartDrawing()
@@ -61,7 +64,8 @@ sealed interface StrokeProcessingResult {
     ) : StrokeProcessingResult
 
     data class Mistake(
-        val hintStroke: Path
+        val hintStroke: Path,
+        val isAutomaticHint: Boolean = false
     ) : StrokeProcessingResult
 
 }
@@ -78,6 +82,7 @@ sealed interface CharacterWriterContent {
         val inputProcessingResults: SharedFlow<StrokeProcessingResult>
 
         suspend fun notifyHintClick()
+        fun notifyAutomaticHintShown()
         fun skipRemainingStrokes()
 
     }
@@ -103,29 +108,6 @@ sealed interface CharacterWriterContent {
     data class Animation(
         val previousState: CharacterWriterContent
     ) : CharacterWriterContent
-
-}
-
-private data class MutableSingleStrokeInputWriterContent(
-    override val isStudyMode: Boolean,
-    private val totalStrokesCount: Int,
-    override val drawnStrokesCount: MutableState<Int>,
-    override val currentStrokeMistakes: MutableState<Int>,
-    override val totalMistakes: MutableState<Int>,
-    override val hintClicksSharedFlow: MutableSharedFlow<Unit>,
-    override val inputProcessingResults: MutableSharedFlow<StrokeProcessingResult>
-) : CharacterWriterContent.SingleStrokeInput {
-
-    override suspend fun notifyHintClick() {
-        currentStrokeMistakes.value += 1
-        totalMistakes.value += 1
-        hintClicksSharedFlow.emit(Unit)
-    }
-
-    override fun skipRemainingStrokes() {
-        totalMistakes.value += (totalStrokesCount - drawnStrokesCount.value)
-        drawnStrokesCount.value = totalStrokesCount
-    }
 
 }
 
@@ -165,6 +147,47 @@ class DefaultCharacterWriterState(
         content.value.toWritingProgress()
     }
 
+    // Start over replaces the drawing, but assistance applies to the entire review.
+    private var usedWritingAid by mutableStateOf(
+        configuration is CharacterWriterConfiguration.StrokeInput && configuration.isStudyMode
+    )
+    override val isFlawless: Boolean
+        get() {
+            val completed = progress.value as? CharacterWritingProgress.Completed ?: return false
+            return !usedWritingAid &&
+                    (configuration != CharacterWriterConfiguration.CharacterInput || completed.mistakes == 0)
+        }
+
+    private inner class MutableSingleStrokeInputWriterContent(
+        override val isStudyMode: Boolean
+    ) : CharacterWriterContent.SingleStrokeInput {
+
+        override val drawnStrokesCount = mutableStateOf(0)
+        override val currentStrokeMistakes = mutableStateOf(0)
+        override val totalMistakes = mutableStateOf(0)
+        override val hintClicksSharedFlow = MutableSharedFlow<Unit>()
+        override val inputProcessingResults = MutableSharedFlow<StrokeProcessingResult>()
+
+        override suspend fun notifyHintClick() {
+            if (content.value !== this) return
+            usedWritingAid = true
+            currentStrokeMistakes.value += 1
+            totalMistakes.value += 1
+            hintClicksSharedFlow.emit(Unit)
+        }
+
+        override fun notifyAutomaticHintShown() {
+            if (content.value === this) usedWritingAid = true
+        }
+
+        override fun skipRemainingStrokes() {
+            if (content.value !== this || drawnStrokesCount.value >= strokes.size) return
+            usedWritingAid = true
+            totalMistakes.value += strokes.size - drawnStrokesCount.value
+            drawnStrokesCount.value = strokes.size
+        }
+    }
+
     override fun submit(inputData: CharacterInputData) {
         val submittedContent = content.value
         coroutineScope.launchUnit {
@@ -195,22 +218,17 @@ class DefaultCharacterWriterState(
         val currentContent = content.value
         _content.value = when (currentContent) {
             is CharacterWriterContent.Animation -> currentContent.previousState
-            else -> CharacterWriterContent.Animation(currentContent)
+            else -> {
+                usedWritingAid = true
+                CharacterWriterContent.Animation(currentContent)
+            }
         }
     }
 
     private fun createInputState(): CharacterWriterContent {
         return when (configuration) {
             is CharacterWriterConfiguration.StrokeInput -> {
-                MutableSingleStrokeInputWriterContent(
-                    isStudyMode = configuration.isStudyMode,
-                    totalStrokesCount = strokes.size,
-                    drawnStrokesCount = mutableStateOf(0),
-                    currentStrokeMistakes = mutableStateOf(0),
-                    totalMistakes = mutableStateOf(0),
-                    hintClicksSharedFlow = MutableSharedFlow(),
-                    inputProcessingResults = MutableSharedFlow()
-                )
+                MutableSingleStrokeInputWriterContent(configuration.isStudyMode)
             }
 
             CharacterWriterConfiguration.CharacterInput -> {
@@ -242,11 +260,11 @@ class DefaultCharacterWriterState(
                 totalMistakes.value += 1
                 currentStrokeMistakes.value
             }
-            val path = when {
-                currentStrokeMistakes > 2 -> inputData.kanjiPath
-                else -> inputData.userPath
-            }
-            StrokeProcessingResult.Mistake(path)
+            val isAutomaticHint = currentStrokeMistakes > 2
+            StrokeProcessingResult.Mistake(
+                hintStroke = if (isAutomaticHint) inputData.kanjiPath else inputData.userPath,
+                isAutomaticHint = isAutomaticHint
+            )
         }
         inputState.inputProcessingResults.emit(result)
     }

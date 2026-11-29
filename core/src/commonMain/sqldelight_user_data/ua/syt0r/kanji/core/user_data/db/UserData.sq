@@ -1,4 +1,4 @@
-PRAGMA user_version = 17;
+PRAGMA user_version = 18;
 
 getLastInsertRowId:
 SELECT last_insert_rowid();
@@ -265,6 +265,21 @@ deleteFsrsCard:
 DELETE FROM fsrs_card WHERE key = :itemKey AND practice_type = :practiceType;
 
 ------- REVIEW HISTORY -------
+
+-- The count follows the kanji across decks and scheduling types. No row means zero.
+CREATE TABLE IF NOT EXISTS kanji_flawless_reviews (
+    character TEXT PRIMARY KEY NOT NULL,
+    consecutive_reviews INTEGER NOT NULL CHECK (consecutive_reviews > 0)
+);
+
+getKanjiFlawlessCount:
+SELECT consecutive_reviews FROM kanji_flawless_reviews WHERE character = ?;
+
+setKanjiFlawlessCount:
+INSERT OR REPLACE INTO kanji_flawless_reviews (character, consecutive_reviews) VALUES (?, ?);
+
+clearKanjiFlawlessCount:
+DELETE FROM kanji_flawless_reviews WHERE character = ?;
 
 CREATE TABLE IF NOT EXISTS review_history(
     key TEXT NOT NULL,

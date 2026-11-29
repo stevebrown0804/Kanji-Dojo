@@ -97,9 +97,10 @@ class MojiPracticeViewModel(
     }
 
     override fun submitAnswer(answer: PracticeAnswer) {
-        if (_state.value !is ScreenState.Review) return
+        val review = (_state.value as? ScreenState.Review)?.reviewState ?: return
+        val flawless = (review as? MojiPracticeReviewState.Writing)?.flawlessKanjiReview
         runReviewOperation(ReviewError.SaveFailed) {
-            practiceQueue.submitAnswer(answer)
+            practiceQueue.submitAnswer(answer.copy(flawless = flawless))
             true
         }
     }
@@ -121,8 +122,9 @@ class MojiPracticeViewModel(
     override fun submitFixedReview(expected: MojiPracticeReviewState.Writing, days: Int, mistakes: Int) {
         val displayed = (_state.value as? ScreenState.Review)?.reviewState
         if (displayed !== expected || expected.fixedDays == null) return
+        val flawless = expected.flawlessKanjiReview
         runReviewOperation(ReviewError.SaveFailed) {
-            practiceQueue.submitFixedReview(days, mistakes)
+            practiceQueue.submitFixedReview(days, mistakes, flawless)
             true
         }
     }

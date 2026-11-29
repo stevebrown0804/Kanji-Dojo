@@ -68,6 +68,7 @@ class OfflineDatabaseMigrationTest {
         val database = UserDataDatabase(driver)
         insertStudyRecords(driver)
         val before = studyRecords(database)
+        driver.execute(null, "DROP TABLE kanji_flawless_reviews", 0)
         removeFixedReviewSchema(driver)
         driver.execute(null, "DROP TABLE letter_deck_scheduling", 0)
         driver.execute(null, "DROP TABLE letter_deck_settings", 0)
@@ -88,6 +89,7 @@ class OfflineDatabaseMigrationTest {
             MojiDeckSchedulingRepository(manager).getSettings(deckId = 1)
         )
         assertTrue(MojiDeckSchedulingRepository(manager).getFixedCards(1).isEmpty())
+        assertEquals(0L, MojiDeckSchedulingRepository(manager).getConsecutiveFlawlessReviews("X"))
     }
 
     @Test

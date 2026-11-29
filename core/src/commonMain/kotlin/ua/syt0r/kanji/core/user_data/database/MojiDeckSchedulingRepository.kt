@@ -6,6 +6,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import ua.syt0r.kanji.core.srs.MojiPracticeType
 import ua.syt0r.kanji.core.user_data.database.sqldelight.availableReviewTimestamp
+import ua.syt0r.kanji.core.user_data.database.sqldelight.consecutiveFlawlessReviews
+import ua.syt0r.kanji.core.user_data.database.sqldelight.recordFlawlessResult
+import ua.syt0r.kanji.core.user_data.database.sqldelight.undoFlawlessResult
 import ua.syt0r.kanji.core.userdata.db.Deck_fixed_card
 import ua.syt0r.kanji.core.userdata.db.Fixed_writing_review
 import ua.syt0r.kanji.core.userdata.db.UserDataQueries
@@ -34,6 +37,7 @@ const val FIXED_REVIEW_GRADE = -1
 class FixedReviewUndoToken internal constructor(
     internal val review: Fixed_writing_review,
     val totalReviews: Int,
+    internal val previousFlawlessCount: Long? = null,
 )
 
 class MojiDeckSchedulingRepository(databaseManager: UserDataDatabaseContract.Manager) :
@@ -72,6 +76,10 @@ class MojiDeckSchedulingRepository(databaseManager: UserDataDatabaseContract.Man
         getDeckFixedCard(deckId, character).executeAsOneOrNull()?.toCard()
     }
 
+    suspend fun getConsecutiveFlawlessReviews(character: String): Long = readTransaction {
+        consecutiveFlawlessReviews(character)
+    }
+
     suspend fun getLastFixedReviewsByDeck(): Map<Long, Instant> = readTransaction {
         latestFixedReviewByDeck().executeAsList().associate {
             it.deck_id to Instant.fromEpochMilliseconds(checkNotNull(it.last_review))
@@ -86,6 +94,7 @@ class MojiDeckSchedulingRepository(databaseManager: UserDataDatabaseContract.Man
         item: ReviewHistoryItem,
         days: Int,
         reviewDate: LocalDate,
+        flawless: Boolean? = null,
     ): FixedReviewUndoToken = writeTransaction {
         require(item.practiceType == MojiPracticeType.Writing.srsPracticeType.value)
         require(item.grade == FIXED_REVIEW_GRADE)
@@ -100,6 +109,7 @@ class MojiDeckSchedulingRepository(databaseManager: UserDataDatabaseContract.Man
         )
         FixedReviewUndoToken(
             review = lastFixedReview(item.deckId, item.key).executeAsOne(),
+            previousFlawlessCount = recordFlawlessResult(item, flawless),
             totalReviews = getTotalReviewsCountOfType(item.key, item.practiceType).executeAsOne().toInt()
         )
     }
@@ -108,6 +118,9 @@ class MojiDeckSchedulingRepository(databaseManager: UserDataDatabaseContract.Man
         val review = token.review
         val latest = lastFixedReview(review.deck_id, review.character).executeAsOneOrNull()
         if (latest != review) return@writeTransaction false
+        if (!undoFlawlessResult(review.character, token.previousFlawlessCount, token.totalReviews)) {
+            return@writeTransaction false
+        }
         // Removing the latest review exposes its predecessor's due date and preserves interval edits.
         deleteFixedReview(review.id)
         true

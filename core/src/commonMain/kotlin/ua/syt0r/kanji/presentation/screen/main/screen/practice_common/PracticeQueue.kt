@@ -200,7 +200,7 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
         } else null
         val historyItem = reviewHistoryItem(item, answer.srsAnswer.grade, answer.mistakes, instant, reviewDuration)
         recordAnswer(item, updatedItem, repeatPosition) {
-            val token = srsCardRepository.recordReview(item.srsCardKey, answer.srsAnswer.card, historyItem)
+            val token = srsCardRepository.recordReview(item.srsCardKey, answer.srsAnswer.card, historyItem, answer.flawless)
             RecordedReview(token.totalReviews) { srsCardRepository.undoReview(token) }
         }
         reviewReporter.reportReview(updatedItem, answer, reviewDuration)

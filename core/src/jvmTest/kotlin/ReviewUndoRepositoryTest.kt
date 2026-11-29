@@ -3,6 +3,7 @@ import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -11,6 +12,8 @@ import ua.syt0r.kanji.core.srs.MojiPracticeType
 import ua.syt0r.kanji.core.srs.fsrs.FsrsCard
 import ua.syt0r.kanji.core.srs.fsrs.FsrsCardParams
 import ua.syt0r.kanji.core.srs.fsrs.FsrsCardStatus
+import ua.syt0r.kanji.core.user_data.database.FIXED_REVIEW_GRADE
+import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingRepository
 import ua.syt0r.kanji.core.user_data.database.ReviewHistoryItem
 import ua.syt0r.kanji.core.user_data.database.UserDataDatabaseContract
 import ua.syt0r.kanji.core.user_data.database.UserDatabaseInfo
@@ -86,12 +89,42 @@ class ReviewUndoRepositoryTest {
     }
 
     @Test
+    fun bothSchedulersUpdateAndUndoOneFlawlessCountAcrossDecks() = withDatabase { manager, _ ->
+        val cards = SqlDelightFsrsCardRepository(manager)
+        val scheduling = MojiDeckSchedulingRepository(manager)
+        val character = key.itemKey
+        val today = LocalDate(2026, 11, 28)
+        val fixedReview = review(2000, FIXED_REVIEW_GRADE).copy(deckId = 2)
+        assertEquals(0L, scheduling.getConsecutiveFlawlessReviews(character))
+
+        val srs = cards.recordReview(key, priorSchedule, review(1000, 3), flawless = true)
+        val fixed = scheduling.recordFixedReview(fixedReview, 3, today, flawless = true)
+        assertEquals(2L, MojiDeckSchedulingRepository(manager).getConsecutiveFlawlessReviews(character))
+        assertFalse(cards.undoReview(srs))
+
+        val reset = cards.recordReview(key, changedSchedule, review(3000, 4), flawless = false)
+        assertNull(manager.readTransaction { getKanjiFlawlessCount(character).executeAsOneOrNull() })
+        assertFalse(scheduling.undoFixedReview(fixed))
+
+        val resumed = scheduling.recordFixedReview(fixedReview, 3, today, flawless = true)
+        assertEquals(1L, scheduling.getConsecutiveFlawlessReviews(character))
+        assertTrue(scheduling.undoFixedReview(resumed))
+        assertEquals(0L, scheduling.getConsecutiveFlawlessReviews(character))
+        assertTrue(cards.undoReview(reset))
+        assertEquals(2L, scheduling.getConsecutiveFlawlessReviews(character))
+        assertTrue(scheduling.undoFixedReview(fixed))
+        assertEquals(1L, scheduling.getConsecutiveFlawlessReviews(character))
+        assertTrue(cards.undoReview(srs))
+        assertEquals(0L, scheduling.getConsecutiveFlawlessReviews(character))
+    }
+
+    @Test
     fun failedScheduleRestoreLeavesTheGradeAndScheduleIntact() = withDatabase { manager, driver ->
         val cards = SqlDelightFsrsCardRepository(manager)
         val history = SqlDelightReviewHistoryRepository(manager)
         val savedReview = review(2_000, grade = 1)
         cards.update(key, priorSchedule)
-        val token = cards.recordReview(key, changedSchedule, savedReview)
+        val token = cards.recordReview(key, changedSchedule, savedReview, flawless = true)
         driver.execute(
             null,
             """
@@ -106,6 +139,7 @@ class ReviewUndoRepositoryTest {
         )
 
         assertFailsWith<SQLException> { cards.undoReview(token) }
+        assertEquals(1L, MojiDeckSchedulingRepository(manager).getConsecutiveFlawlessReviews(key.itemKey))
         assertEquals(changedSchedule, cards.get(key))
         assertEquals(changedSchedule, SqlDelightFsrsCardRepository(manager).get(key))
         assertEquals(listOf(savedReview), history.allReviews())

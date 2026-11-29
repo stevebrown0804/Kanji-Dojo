@@ -9,7 +9,9 @@ interface SrsCardRepository : ObservableRepository {
     suspend fun get(key: SrsCardKey): SrsCard?
     suspend fun getAll(): Map<SrsCardKey, SrsCard>
     suspend fun update(key: SrsCardKey, card: SrsCard)
-    suspend fun recordReview(key: SrsCardKey, card: SrsCard, item: ReviewHistoryItem): ReviewUndoToken
+    suspend fun recordReview(
+        key: SrsCardKey, card: SrsCard, item: ReviewHistoryItem, flawless: Boolean? = null
+    ): ReviewUndoToken
     suspend fun undoReview(token: ReviewUndoToken): Boolean
 }
 
@@ -33,8 +35,9 @@ class DefaultSrsCardRepository(
     override suspend fun recordReview(
         key: SrsCardKey,
         card: SrsCard,
-        item: ReviewHistoryItem
-    ): ReviewUndoToken = fsrsCardRepository.recordReview(key, card.fsrsCard, item)
+        item: ReviewHistoryItem,
+        flawless: Boolean?
+    ): ReviewUndoToken = fsrsCardRepository.recordReview(key, card.fsrsCard, item, flawless)
 
     override suspend fun undoReview(token: ReviewUndoToken): Boolean =
         fsrsCardRepository.undoReview(token)

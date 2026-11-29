@@ -94,7 +94,8 @@ class ReviewUndoToken internal constructor(
     internal val previousSchedule: Fsrs_card?,
     internal val updatedSchedule: Fsrs_card,
     internal val recordedReview: Review_history,
-    val totalReviews: Int
+    val totalReviews: Int,
+    internal val previousFlawlessCount: Long? = null,
 )
 
 data class ReviewHistoryStatItem(

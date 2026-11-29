@@ -2,11 +2,14 @@ import androidx.compose.ui.graphics.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -20,6 +23,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.DefaultCha
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.StrokeProcessingResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
@@ -57,6 +61,88 @@ class CharacterWriterRestartTest {
         val completed = assertIs<CharacterWritingProgress.Completed>(writer.progress.value)
         assertEquals(0, completed.mistakes)
         assertTrue(completed.isCorrect)
+        assertFalse(writer.isFlawless)
+    }
+
+    @Test
+    fun ordinaryRejectionsAndStartOverAllowAFlawlessReview() = withWriter(
+        strokeCount = 2, evaluator = MatchingPathsEvaluator
+    ) { writer, scope ->
+        writer.submitStroke()
+        scope.awaitProcessing()
+        repeat(2) { assertFalse(writer.rejectStroke(scope).isAutomaticHint) }
+        writer.restartDrawing()
+        repeat(writer.strokes.size) {
+            writer.submitStroke()
+            scope.awaitProcessing()
+        }
+        assertTrue(writer.isFlawless)
+
+        writer.toggleAnimationState()
+        writer.toggleAnimationState()
+        assertFalse(writer.isFlawless)
+    }
+
+    @Test
+    fun ordinaryRejectionsAllowAFlawlessReviewWithoutRestarting() = withWriter(
+        strokeCount = 1, evaluator = MatchingPathsEvaluator
+    ) { writer, scope ->
+        repeat(2) { assertFalse(writer.rejectStroke(scope).isAutomaticHint) }
+        writer.submitStroke()
+        scope.awaitProcessing()
+        assertTrue(writer.isFlawless)
+    }
+
+    @Test
+    fun automaticHintBreaksFlawlessnessWhenShownAndSurvivesStartOver() {
+        listOf(false, true).forEach { shown ->
+            withWriter(strokeCount = 1, evaluator = MatchingPathsEvaluator) { writer, scope ->
+                repeat(2) { writer.rejectStroke(scope) }
+                val result = writer.rejectStroke(scope)
+                assertTrue(result.isAutomaticHint)
+                assertSame(writer.strokes.single(), result.hintStroke)
+                if (shown) {
+                    val input = assertIs<CharacterWriterContent.SingleStrokeInput>(writer.content.value)
+                    input.notifyAutomaticHintShown()
+                }
+                writer.restartDrawing()
+                writer.submitStroke()
+                scope.awaitProcessing()
+                assertEquals(!shown, writer.isFlawless)
+            }
+        }
+    }
+
+    @Test
+    fun skippingRemainingStrokesCompletesTheReviewWithoutFlawlessness() = withWriter { writer, scope ->
+        writer.submitStroke()
+        scope.awaitProcessing()
+        val input = assertIs<CharacterWriterContent.SingleStrokeInput>(writer.content.value)
+        input.skipRemainingStrokes()
+        assertIs<CharacterWritingProgress.Completed>(writer.progress.value)
+        assertFalse(writer.isFlawless)
+    }
+
+    @Test
+    fun wholeCharacterRequiresEverySubmittedStrokeToMatchInOrder() {
+        fun checkSubmission(expectedFlawless: Boolean, submission: (List<Path>) -> List<Path>) {
+            withWriter(
+                strokeCount = 4,
+                configuration = CharacterWriterConfiguration.CharacterInput,
+                evaluator = MatchingPathsEvaluator
+            ) { writer, scope ->
+                writer.submit(CharacterInputData.MultipleStrokes(writer.strokes, submission(writer.strokes)))
+                scope.awaitProcessing()
+                assertIs<CharacterWritingProgress.Completed>(writer.progress.value)
+                assertEquals(expectedFlawless, writer.isFlawless)
+            }
+        }
+
+        checkSubmission(true) { it }
+        checkSubmission(false) { it.take(3) }
+        checkSubmission(false) { it + Path() }
+        checkSubmission(false) { it.take(3) + Path() }
+        checkSubmission(false) { listOf(it[1], it[0], it[2], it[3]) }
     }
 
     @Test
@@ -153,9 +239,17 @@ class CharacterWriterRestartTest {
         }
     }
 
-    private fun DefaultCharacterWriterState.submitStroke() {
+    private fun DefaultCharacterWriterState.submitStroke(matchesExpected: Boolean = true) {
         val input = assertIs<CharacterWriterContent.SingleStrokeInput>(content.value)
-        submit(CharacterInputData.SingleStroke(userPath = Path(), kanjiPath = strokes[input.drawnStrokesCount.value]))
+        val expected = strokes[input.drawnStrokesCount.value]
+        submit(CharacterInputData.SingleStroke(userPath = if (matchesExpected) expected else Path(), kanjiPath = expected))
+    }
+
+    private suspend fun DefaultCharacterWriterState.rejectStroke(scope: CoroutineScope): StrokeProcessingResult.Mistake {
+        val input = assertIs<CharacterWriterContent.SingleStrokeInput>(content.value)
+        val result = scope.async(start = CoroutineStart.UNDISPATCHED) { input.inputProcessingResults.first() }
+        submitStroke(matchesExpected = false)
+        return assertIs<StrokeProcessingResult.Mistake>(withTimeout(5_000) { result.await() })
     }
 
     private suspend fun CoroutineScope.awaitProcessing() {
@@ -165,5 +259,9 @@ class CharacterWriterRestartTest {
 
     private object AlwaysCorrectEvaluator : KanjiStrokeEvaluator {
         override fun areStrokesSimilar(first: Path, second: Path): Boolean = true
+    }
+
+    private object MatchingPathsEvaluator : KanjiStrokeEvaluator {
+        override fun areStrokesSimilar(first: Path, second: Path): Boolean = first === second
     }
 }

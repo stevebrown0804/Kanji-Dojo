@@ -168,23 +168,32 @@ class PracticeQueueUndoTest {
             insertMojiDeck("SRS")
             getLastInsertRowId().executeAsOne().also { insertOrIgnoreMojiDeckEntry("日", it) }
         }
+        val scheduling = MojiDeckSchedulingRepository(manager)
+        suspend fun streak() = scheduling.getConsecutiveFlawlessReviews("日")
         withPracticeQueue(manager) { queue, _ ->
             queue.initialize(listOf(writing("日", srsDeck), writing("日", first, 3), writing("日", second, 5)))
-            queue.submitAnswer(assertNotNull(queue.review().answers).easy)
+            assertEquals(0L, streak())
+            queue.submitAnswer(assertNotNull(queue.review().answers).easy.copy(mistakes = 1, flawless = true))
+            assertEquals(1L, streak())
             val savedSrs = manager.readTransaction { getFsrsCard("日", 0).executeAsOne() }
-            queue.submitFixedReview(days = 3, mistakes = 0)
+            queue.submitFixedReview(days = 3, mistakes = 0, flawless = true)
+            assertEquals(2L, streak())
             assertEquals(2, queue.review().progress.completed)
-            queue.submitFixedReview(days = 5, mistakes = 0)
+            queue.submitFixedReview(days = 5, mistakes = 0, flawless = false)
+            assertEquals(0L, streak())
             val summary = assertIs<MojiPracticeQueueState.Summary>(queue.state.value)
             assertEquals(3, summary.items.size)
             assertEquals(listOf(3.days, 5.days), summary.items.takeLast(2).map { it.nextInterval })
             assertEquals(savedSrs, manager.readTransaction { getFsrsCard("日", 0).executeAsOne() })
             assertTrue(queue.undoLastReview())
             assertEquals(second, queue.review().descriptor.deckId)
+            assertEquals(2L, streak())
             assertTrue(queue.undoLastReview())
             assertEquals(first, queue.review().descriptor.deckId)
+            assertEquals(1L, streak())
             assertTrue(queue.undoLastReview())
             assertEquals(srsDeck, queue.review().descriptor.deckId)
+            assertEquals(0L, streak())
             assertNull(manager.readTransaction { getFsrsCard("日", 0).executeAsOneOrNull() })
         }
     }

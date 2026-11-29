@@ -189,7 +189,7 @@ private fun SingleStrokeInputContent(
 
     ErrorFadeOutStroke(
         mistakeFlow = remember { mistakeStrokeAnimations.consumeAsFlow() },
-        onAnimationEnd = { }
+        onAutomaticHintShown = inputState::notifyAutomaticHintShown
     )
 
     CorrectMovingStroke(
@@ -282,9 +282,9 @@ fun HintStroke(
 }
 
 @Composable
-fun ErrorFadeOutStroke(
+private fun ErrorFadeOutStroke(
     mistakeFlow: Flow<StrokeProcessingResult.Mistake>,
-    onAnimationEnd: () -> Unit
+    onAutomaticHintShown: () -> Unit
 ) {
 
     val lastData = remember { mutableStateOf<StrokeProcessingResult.Mistake?>(null) }
@@ -294,8 +294,8 @@ fun ErrorFadeOutStroke(
         mistakeFlow.collect {
             lastData.value = it
             strokeAlpha.snapTo(1f)
+            if (it.isAutomaticHint) onAutomaticHintShown()
             strokeAlpha.animateTo(0f, tween(600))
-            onAnimationEnd()
         }
     }
 

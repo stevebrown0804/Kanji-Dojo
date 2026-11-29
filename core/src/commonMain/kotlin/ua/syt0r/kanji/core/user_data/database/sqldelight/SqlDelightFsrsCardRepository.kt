@@ -60,7 +60,8 @@ class SqlDelightFsrsCardRepository private constructor(
     override suspend fun recordReview(
         key: SrsCardKey,
         card: FsrsCard,
-        item: ReviewHistoryItem
+        item: ReviewHistoryItem,
+        flawless: Boolean?
     ): ReviewUndoToken = writeMutex.withLock {
         require(key.itemKey == item.key && key.practiceType == item.practiceType)
         val repoData = getRepoData()
@@ -76,6 +77,7 @@ class SqlDelightFsrsCardRepository private constructor(
                 previousSchedule = previousSchedule,
                 updatedSchedule = updatedSchedule,
                 recordedReview = recordedReview,
+                previousFlawlessCount = recordFlawlessResult(item, flawless),
                 totalReviews = getTotalReviewsCountOfType(key.itemKey, key.practiceType)
                     .executeAsOne().toInt()
             )
@@ -98,6 +100,9 @@ class SqlDelightFsrsCardRepository private constructor(
                 getReviewAt(key.itemKey, key.practiceType, review.timestamp).executeAsOneOrNull()
             val currentSchedule = getFsrsCard(key.itemKey, key.practiceType).executeAsOneOrNull()
             if (currentReview != review || currentSchedule != token.updatedSchedule) {
+                return@writeTransaction false
+            }
+            if (!undoFlawlessResult(key.itemKey, token.previousFlawlessCount, token.totalReviews)) {
                 return@writeTransaction false
             }
 

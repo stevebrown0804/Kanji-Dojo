@@ -61,7 +61,8 @@ data class PracticeAnswers(
 
 data class PracticeAnswer(
     val srsAnswer: SrsAnswer,
-    val mistakes: Int = 0
+    val mistakes: Int = 0,
+    val flawless: Boolean? = null
 )
 
 @Composable

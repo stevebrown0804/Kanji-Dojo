@@ -110,6 +110,11 @@ sealed interface MojiPracticeReviewState {
         val writerState: State<CharacterWriterState> = derivedStateOf {
             if (isStudyMode.value) studyWriterState!! else reviewWriterState
         }
+
+        val flawlessKanjiReview: Boolean?
+            get() = if (itemData is MojiPracticeItemData.KanjiWritingData && !isStudyMode.value) {
+                reviewWriterState.isFlawless
+            } else null
     }
 
     data class Reading(

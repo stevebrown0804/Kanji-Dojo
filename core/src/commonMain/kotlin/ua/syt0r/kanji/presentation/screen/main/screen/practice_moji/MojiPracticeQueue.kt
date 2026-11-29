@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.days
 
 interface MojiPracticeQueue : PracticeQueue<MojiPracticeQueueState, MojiPracticeQueueItemDescriptor> {
     suspend fun setFixedDays(item: FixedReviewDays, days: Int)
-    suspend fun submitFixedReview(days: Int, mistakes: Int)
+    suspend fun submitFixedReview(days: Int, mistakes: Int, flawless: Boolean? = null)
     suspend fun undoLastReview(): Boolean
 }
 typealias BaseMojiPracticeQueue = BasePracticeQueue<MojiPracticeQueueState, MojiPracticeQueueItemDescriptor, MojiPracticeQueueItem, MojiPracticeSummaryItem>
@@ -78,7 +78,7 @@ class DefaultMojiPracticeQueue(
         rememberOverride(fixed, saved?.overrideDays ?: fixed.defaultDays)
     }
 
-    override suspend fun submitFixedReview(days: Int, mistakes: Int) {
+    override suspend fun submitFixedReview(days: Int, mistakes: Int, flawless: Boolean?) {
         val item = queue.first()
         val descriptor = item.descriptor as MojiPracticeQueueItemDescriptor.Writing
         val fixedDays = checkNotNull(descriptor.fixedDays)
@@ -97,7 +97,7 @@ class DefaultMojiPracticeQueue(
         val history = reviewHistoryItem(item, FIXED_REVIEW_GRADE, mistakes, now, reviewDurationAt(now))
         val studyDate = now.toStudyDate(dailyResetTime())
         recordAnswer(item, updated, repeatPosition) {
-            val token = schedulingRepository.recordFixedReview(history, days, studyDate)
+            val token = schedulingRepository.recordFixedReview(history, days, studyDate, flawless)
             rememberOverride(fixedDays, days)
             RecordedReview(token.totalReviews) { schedulingRepository.undoFixedReview(token) }
         }
