@@ -4,10 +4,14 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import ua.syt0r.kanji.core.srs.SrsCardKey
 import ua.syt0r.kanji.core.srs.SrsCardRepository
+import ua.syt0r.kanji.core.user_data.database.FixedMojiCard
+import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingRepository
+import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingType
 import ua.syt0r.kanji.core.user_data.preferences.PreferencesContract
 import ua.syt0r.kanji.core.user_data.preferences.PreferencesNewCardsOrder
 import ua.syt0r.kanji.presentation.common.ScreenMojiPracticeType
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeConfigurationCardsSelectorState
+import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.FixedReviewDays
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeConfiguration
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeScreenConfiguration
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.WritingPracticeHintMode
@@ -23,24 +27,40 @@ data class MojiPracticeCardConfigurationData(
     val moji: String,
     val deckId: Long,
     val srsCardKey: SrsCardKey,
-    val isNew: Boolean
+    val isNew: Boolean,
+    val fixedDays: FixedReviewDays? = null
 )
 
 class DefaultGetMojiPracticeConfigurationUseCase(
     private val practicePreferences: PreferencesContract.PracticePreferences,
-    private val srsCardRepository: SrsCardRepository
+    private val srsCardRepository: SrsCardRepository,
+    private val schedulingRepository: MojiDeckSchedulingRepository
 ) : GetMojiPracticeConfigurationUseCase {
 
     override suspend fun invoke(configuration: MojiPracticeScreenConfiguration): MojiPracticeConfiguration {
         val srsCardCache = srsCardRepository.getAll()
+        val fixedDecks = mutableMapOf<Long, FixedDeck>()
+        if (configuration.practiceType == ScreenMojiPracticeType.Writing) {
+            for (deckId in configuration.cards.map { it.deckId }.distinct()) {
+                val settings = schedulingRepository.getSettings(deckId)
+                if (settings?.type == MojiDeckSchedulingType.Fixed) {
+                    fixedDecks[deckId] = FixedDeck(settings.defaultDays, schedulingRepository.getFixedCards(deckId))
+                }
+            }
+        }
 
-        val defaultCardsOrder = configuration.cards.toList().map {
-            val srsKey = configuration.practiceType.dataType.toSrsKey(it.moji)
+        val defaultCardsOrder = configuration.cards.map { card ->
+            val srsKey = configuration.practiceType.dataType.toSrsKey(card.moji)
+            val fixedDeck = fixedDecks[card.deckId]
+            val fixedCard = fixedDeck?.cards?.get(card.moji)
             MojiPracticeCardConfigurationData(
-                moji = it.moji,
-                deckId = it.deckId,
+                moji = card.moji,
+                deckId = card.deckId,
                 srsCardKey = srsKey,
-                isNew = srsCardCache.contains(srsKey).not()
+                isNew = fixedCard?.lastReview == null && srsKey !in srsCardCache,
+                fixedDays = fixedDeck?.let {
+                    FixedReviewDays(card.deckId, card.moji, it.defaultDays, fixedCard?.overrideDays)
+                }
             )
         }
 
@@ -96,5 +116,7 @@ class DefaultGetMojiPracticeConfigurationUseCase(
             }
         }
     }
+
+    private data class FixedDeck(val defaultDays: Int, val cards: Map<String, FixedMojiCard>)
 
 }

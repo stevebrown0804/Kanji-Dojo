@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.rememberBottomSheetScaffoldState
@@ -64,6 +66,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAn
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAnswerButtonsContainer
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAnswerButtonsRow
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAnswers
+import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.FixedReviewDays
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeExampleWord
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeLayoutConfiguration
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeReviewState
@@ -73,10 +76,16 @@ fun MojiPracticeWritingUI(
     layoutConfiguration: MojiPracticeLayoutConfiguration.WritingLayoutConfiguration,
     reviewState: MojiPracticeReviewState.Writing,
     onNextClick: (PracticeAnswer) -> Unit,
+    enabled: Boolean,
+    onFixedDaysChanged: (FixedReviewDays, Int) -> Unit,
+    onFixedReviewConfirmed: (days: Int, mistakes: Int) -> Unit,
     speakKana: (KanaReading) -> Unit,
     onWordClick: (JapaneseWord) -> Unit
 ) {
 
+    val daysField = remember(reviewState.reviewWriterState) {
+        reviewState.fixedDays?.let { TextFieldState((it.overrideDays ?: it.defaultDays).toString()) }
+    }
     val reviewState = rememberUpdatedState(reviewState)
 
     val infoSectionState = reviewState.asInfoSectionState(layoutConfiguration)
@@ -114,13 +123,28 @@ fun MojiPracticeWritingUI(
         coroutineScope.launch { scaffoldState.bottomSheetState.collapse() }
     }
 
+    val buttonsState = reviewState.toAnswerButtonsState()
+    val fixedButtons = buttonsState.value as? MojiWritingButtonsState.FixedDays
+    val fixedDaysBar: @Composable () -> Unit = {
+        if (fixedButtons != null && daysField != null) {
+            FixedReviewDaysBar(
+                item = fixedButtons.item,
+                field = daysField,
+                enabled = enabled,
+                onDaysChanged = onFixedDaysChanged,
+                onConfirm = { onFixedReviewConfirmed(it, fixedButtons.mistakes) }
+            )
+        }
+    }
     val answersSection: @Composable BoxScope.() -> Unit = {
-        AnswerButtons(
-            mojiWritingButtonsState = reviewState.toAnswerButtonsState(),
-            studyCompleted = { reviewState.value.isStudyMode.value = false },
-            answerSelected = onNextClick,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        if (fixedButtons == null) {
+            AnswerButtons(
+                mojiWritingButtonsState = buttonsState,
+                studyCompleted = { reviewState.value.isStudyMode.value = false },
+                answerSelected = onNextClick,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 
     if (LocalOrientation.current == Orientation.Portrait) {
@@ -151,18 +175,28 @@ fun MojiPracticeWritingUI(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            MojiPracticeWritingInputSection(
-                state = reviewState,
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
                     .trackItemPosition {
                         infoSectionBottomPadding.value = it.heightFromScreenBottom
                     }
-                    .sizeIn(maxWidth = 400.dp)
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 20.dp)
-                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-            )
+                    .then(if (fixedButtons != null) Modifier.imePadding() else Modifier)
+                    .padding(bottom = Dimens.ContentPadding),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    MojiPracticeWritingInputSection(
+                        state = reviewState,
+                        modifier = Modifier
+                            .sizeIn(maxWidth = Dimens.ScreenWidth)
+                            .padding(horizontal = Dimens.ContentPadding)
+                            .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                    )
+                }
+                fixedDaysBar()
+            }
 
             answersSection()
 
@@ -218,12 +252,15 @@ fun MojiPracticeWritingUI(
 
             Row(
                 modifier = Modifier.fillMaxSize()
+                    .then(if (fixedButtons != null) Modifier.imePadding() else Modifier),
+                verticalAlignment = Alignment.CenterVertically
             ) {
 
                 firstSection()
 
                 secondSection()
 
+                fixedDaysBar()
             }
 
             answersSection()
@@ -238,6 +275,7 @@ fun MojiPracticeWritingUI(
 private sealed interface MojiWritingButtonsState {
     object Hidden : MojiWritingButtonsState
     object StudyButtons : MojiWritingButtonsState
+    data class FixedDays(val item: FixedReviewDays, val mistakes: Int) : MojiWritingButtonsState
     data class DefaultButtons(
         val answers: PracticeAnswers,
         val mistakes: Int
@@ -254,11 +292,16 @@ private fun State<MojiPracticeReviewState.Writing>.toAnswerButtonsState(): State
 
             when {
                 progress is CharacterWritingProgress.Completed.Idle -> {
-                    if (currentState.isStudyMode.value) MojiWritingButtonsState.StudyButtons
-                    else MojiWritingButtonsState.DefaultButtons(
-                        answers = currentState.answers,
-                        mistakes = progress.mistakes
-                    )
+                    when {
+                        currentState.isStudyMode.value -> MojiWritingButtonsState.StudyButtons
+                        currentState.fixedDays != null -> MojiWritingButtonsState.FixedDays(
+                            currentState.fixedDays, progress.mistakes
+                        )
+                        else -> MojiWritingButtonsState.DefaultButtons(
+                            answers = requireNotNull(currentState.answers),
+                            mistakes = progress.mistakes
+                        )
+                    }
                 }
 
                 else -> MojiWritingButtonsState.Hidden
@@ -292,9 +335,7 @@ private fun AnswerButtons(
         ) {
 
             when (writingButtonsState) {
-                MojiWritingButtonsState.Hidden -> {
-
-                }
+                MojiWritingButtonsState.Hidden, is MojiWritingButtonsState.FixedDays -> Unit
 
                 MojiWritingButtonsState.StudyButtons -> {
                     PracticeAnswerButtonsContainer {

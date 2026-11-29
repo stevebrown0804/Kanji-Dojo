@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
 import ua.syt0r.kanji.core.analytics.AnalyticsManager
 import ua.syt0r.kanji.core.debounceFirst
-import ua.syt0r.kanji.core.srs.SrsAnswers
+import ua.syt0r.kanji.core.srs.ReviewScheduleKey
 import ua.syt0r.kanji.core.srs.SrsCard
 import ua.syt0r.kanji.core.srs.SrsCardKey
 import ua.syt0r.kanji.core.srs.SrsCardRepository
@@ -24,7 +24,6 @@ import ua.syt0r.kanji.core.srs.SrsScheduler
 import ua.syt0r.kanji.core.time.TimeUtils
 import ua.syt0r.kanji.core.user_data.database.ReviewHistoryItem
 import ua.syt0r.kanji.core.user_data.database.ReviewHistoryRepository
-import ua.syt0r.kanji.core.user_data.database.ReviewUndoToken
 import kotlin.math.min
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -43,7 +42,8 @@ interface PracticeQueue<State, Descriptor> {
 interface PracticeQueueItem<T : PracticeQueueItem<T>> {
 
     val srsCardKey: SrsCardKey
-    val srsCard: SrsCard
+    val srsCard: SrsCard?
+    val scheduleKey: ReviewScheduleKey get() = ReviewScheduleKey(srsCardKey)
     val deckId: Long
     val repeats: Int
     val totalMistakes: Int
@@ -77,13 +77,15 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
               SummaryItem : PracticeSummaryItem {
 
     protected open lateinit var queue: MutableList<QueueItem>
-    protected val summaryItems = mutableMapOf<SrsCardKey, SummaryItem>()
+    protected val summaryItems = mutableMapOf<ReviewScheduleKey, SummaryItem>()
+
+    protected class RecordedReview(val totalReviews: Int, val undo: suspend () -> Boolean)
 
     private data class UndoEntry<QueueItem, SummaryItem>(
         val item: QueueItem,
         val repeatPosition: Int?,
         val previousSummary: SummaryItem?,
-        val token: ReviewUndoToken
+        val undo: suspend () -> Boolean
     )
 
     private val undoHistory = ArrayDeque<UndoEntry<QueueItem, SummaryItem>>()
@@ -109,13 +111,14 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
     }
 
     protected abstract suspend fun Descriptor.toQueueItem(): QueueItem
+    protected open suspend fun prepareReview(item: QueueItem) { item.data.await() }
     protected abstract fun createSummaryItem(
         queueItem: QueueItem,
         totalReviews: Deferred<Int>
     ): SummaryItem
 
     protected abstract fun getLoadingState(): State
-    protected abstract suspend fun getReviewState(item: QueueItem, answers: PracticeAnswers): State
+    protected abstract suspend fun getReviewState(item: QueueItem): State
     protected abstract fun getSummaryState(): State
 
     override suspend fun initialize(items: List<Descriptor>) {
@@ -156,7 +159,8 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
         )
     }
 
-    private fun getAnswers(answers: SrsAnswers): PracticeAnswers {
+    protected fun getSrsAnswers(card: SrsCard): PracticeAnswers {
+        val answers = srsScheduler.answers(card, timeUtils.now())
         return PracticeAnswers(
             again = PracticeAnswer(answers.again),
             hard = PracticeAnswer(answers.hard),
@@ -187,44 +191,59 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
 
     private suspend fun handleUndoableAnswer(answer: PracticeAnswer) {
         val item = queue.firstOrNull() ?: return
+        checkNotNull(item.srsCard)
         val updatedItem = item.copyForRepeat(answer)
         val instant = timeUtils.now()
         val reviewDuration = instant - currentReviewStartInstant
-        val historyItem = reviewHistoryItem(item, answer, instant, reviewDuration)
-
-        // Prepare the next card before saving so a loading failure leaves this grade unapplied.
-        val repeatPosition = if (updatedItem.srsCard.interval < 1.days) {
+        val repeatPosition = if (answer.srsAnswer.card.interval < 1.days) {
             repeatPosition(updatedItem, queue.subList(1, queue.size))
         } else null
+        val historyItem = reviewHistoryItem(item, answer.srsAnswer.grade, answer.mistakes, instant, reviewDuration)
+        recordAnswer(item, updatedItem, repeatPosition) {
+            val token = srsCardRepository.recordReview(item.srsCardKey, answer.srsAnswer.card, historyItem)
+            RecordedReview(token.totalReviews) { srsCardRepository.undoReview(token) }
+        }
+        reviewReporter.reportReview(updatedItem, answer, reviewDuration)
+    }
+
+    protected fun reviewDurationAt(instant: Instant) = instant - currentReviewStartInstant
+
+    protected suspend fun recordAnswer(
+        item: QueueItem,
+        updatedItem: QueueItem,
+        repeatPosition: Int?,
+        save: suspend () -> RecordedReview
+    ) {
+        // Prepare the next card first so a loading failure leaves this review unapplied.
         val nextItem = if (repeatPosition == 0) updatedItem else queue.getOrNull(1)
-        nextItem?.data?.await()
+        nextItem?.let { prepareReview(it) }
 
         withContext(NonCancellable) {
-            val token = srsCardRepository.recordReview(item.srsCardKey, updatedItem.srsCard, historyItem)
-            val summaryItem = createSummaryItem(updatedItem, CompletableDeferred(token.totalReviews))
-            val previousSummary = summaryItems.put(item.srsCardKey, summaryItem)
+            val recorded = save()
+            val summaryItem = createSummaryItem(updatedItem, CompletableDeferred(recorded.totalReviews))
+            val previousSummary = summaryItems.put(item.scheduleKey, summaryItem)
 
             queue.removeFirst()
             if (repeatPosition != null) queue.add(repeatPosition, updatedItem)
-            undoHistory.addLast(UndoEntry(item, repeatPosition, previousSummary, token))
+            undoHistory.addLast(UndoEntry(item, repeatPosition, previousSummary, recorded.undo))
         }
 
         updateState()
-        reviewReporter.reportReview(updatedItem, answer, reviewDuration)
     }
 
     protected suspend fun undoAnswer(): Boolean {
         val entry = undoHistory.lastOrNull() ?: return false
+        prepareReview(entry.item)
         val restored = withContext(NonCancellable) {
-            if (!srsCardRepository.undoReview(entry.token)) return@withContext false
+            if (!entry.undo()) return@withContext false
 
             undoHistory.removeLast()
             if (entry.repeatPosition != null) queue.removeAt(entry.repeatPosition)
             queue.add(0, entry.item)
             if (entry.previousSummary == null) {
-                summaryItems.remove(entry.item.srsCardKey)
+                summaryItems.remove(entry.item.scheduleKey)
             } else {
-                summaryItems[entry.item.srsCardKey] = entry.previousSummary
+                summaryItems[entry.item.scheduleKey] = entry.previousSummary
             }
             undoCount++
             true
@@ -242,13 +261,10 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
             if (!item.data.isCompleted) {
                 _state.value = getLoadingState()
             }
-            val time = timeUtils.now()
-            val srsAnswers = srsScheduler.answers(item.srsCard, time)
-
             item.data.await()
             currentReviewStartInstant = timeUtils.now()
 
-            _state.value = getReviewState(item, getAnswers(srsAnswers))
+            _state.value = getReviewState(item)
 
             queue.getOrNull(1)?.apply {
                 data.start()
@@ -275,8 +291,8 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
             ?: min(remainingItems.size, MAX_QUEUE_POSITION_SHIFT - 1)
     }
 
-    private fun getExpectedReviewTime(srsItem: SrsCard): Instant {
-        return (srsItem.lastReview ?: Instant.DISTANT_PAST) + srsItem.interval
+    private fun getExpectedReviewTime(srsItem: SrsCard?): Instant {
+        return srsItem?.expectedReview ?: Instant.DISTANT_PAST
     }
 
     private fun saveSummaryData(queueItem: QueueItem) {
@@ -290,7 +306,7 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
                 }
             }
         )
-        summaryItems[queueItem.srsCardKey] = summaryItem
+        summaryItems[queueItem.scheduleKey] = summaryItem
     }
 
     private suspend fun saveReviewHistory(
@@ -299,12 +315,15 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
         reviewStart: Instant,
         reviewDuration: Duration
     ) {
-        reviewHistoryRepository.addReview(reviewHistoryItem(queueItem, answer, reviewStart, reviewDuration))
+        reviewHistoryRepository.addReview(
+            reviewHistoryItem(queueItem, answer.srsAnswer.grade, answer.mistakes, reviewStart, reviewDuration)
+        )
     }
 
-    private fun reviewHistoryItem(
+    protected fun reviewHistoryItem(
         queueItem: QueueItem,
-        answer: PracticeAnswer,
+        grade: Int,
+        mistakes: Int,
         reviewStart: Instant,
         reviewDuration: Duration
     ): ReviewHistoryItem {
@@ -313,8 +332,8 @@ abstract class BasePracticeQueue<State, Descriptor, QueueItem, SummaryItem>(
             practiceType = queueItem.srsCardKey.practiceType,
             timestamp = reviewStart,
             duration = reviewDuration,
-            grade = answer.srsAnswer.grade,
-            mistakes = answer.mistakes,
+            grade = grade,
+            mistakes = mistakes,
             deckId = queueItem.deckId
         )
     }
@@ -341,8 +360,8 @@ private class PracticeReviewReporter<T : PracticeQueueItem<*>>(
             put("practice_type", item.srsCardKey.practiceType)
             put("duration", reviewDuration.inWholeMilliseconds)
             put("mistakes", answer.mistakes)
-            put("repeats", item.srsCard.fsrsCard.repeats)
-            put("lapses", item.srsCard.fsrsCard.lapses)
+            put("repeats", answer.srsAnswer.card.fsrsCard.repeats)
+            put("lapses", answer.srsAnswer.card.fsrsCard.lapses)
         }
     }
 

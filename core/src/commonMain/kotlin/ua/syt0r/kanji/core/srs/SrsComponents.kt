@@ -44,6 +44,9 @@ data class SrsCardKey(
     val practiceType: Long
 )
 
+/** SRS progress is shared across decks. A fixed schedule belongs to one deck. */
+data class ReviewScheduleKey(val cardKey: SrsCardKey, val fixedDeckId: Long? = null)
+
 enum class SrsPracticeType(val value: Long) {
 
     MojiWriting(0),

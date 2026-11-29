@@ -38,7 +38,6 @@ fun AppDropdownMenu(
 @Composable
 fun AppDropdownMenuItem(
     onClick: () -> Unit,
-    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
 
@@ -51,8 +50,7 @@ fun AppDropdownMenuItem(
                 content()
             }
         },
-        onClick = onClick,
-        enabled = enabled
+        onClick = onClick
     )
 
 }

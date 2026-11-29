@@ -69,12 +69,7 @@ class SqlDelightFsrsCardRepository private constructor(
             onCommitted = { repoData.setCard(key, card) }
         ) {
             val previousSchedule = getFsrsCard(key.itemKey, key.practiceType).executeAsOneOrNull()
-            // The timestamp is part of the review's primary key.
-            var timestamp = item.timestamp.toEpochMilliseconds()
-            while (getReviewAt(key.itemKey, key.practiceType, timestamp).executeAsOneOrNull() != null) {
-                timestamp++
-            }
-            val recordedReview = item.toRow().copy(timestamp = timestamp)
+            val recordedReview = item.toRow().copy(timestamp = availableReviewTimestamp(item))
             upsertFsrsCard(updatedSchedule)
             upsertReview(recordedReview)
             ReviewUndoToken(

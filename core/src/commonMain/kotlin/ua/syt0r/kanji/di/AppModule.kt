@@ -8,6 +8,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.daily_limit.dailyLimitScre
 import ua.syt0r.kanji.presentation.screen.main.screen.deck_details.deckDetailsScreenModule
 import ua.syt0r.kanji.presentation.screen.main.screen.deck_edit.deckEditScreenModule
 import ua.syt0r.kanji.presentation.screen.main.screen.deck_picker.deckPickerScreenModule
+import ua.syt0r.kanji.presentation.screen.main.screen.deck_settings.deckSettingsScreenModule
 import ua.syt0r.kanji.presentation.screen.main.screen.home.homeScreenModule
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.dashboard_common.commonDashboardComponentModule
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.general_dashboard.generalDashboardScreenModule
@@ -35,6 +36,7 @@ private val screenModules = listOf(
     deckPickerScreenModule,
     deckEditScreenModule,
     deckDetailsScreenModule,
+    deckSettingsScreenModule,
     mojiPracticeScreenModule,
     vocabPracticeScreenModule,
     infoScreenModule,

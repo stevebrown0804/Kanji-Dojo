@@ -18,6 +18,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.deck_edit.DeckEditScreen
 import ua.syt0r.kanji.presentation.screen.main.screen.deck_edit.DeckEditScreenConfiguration
 import ua.syt0r.kanji.presentation.screen.main.screen.deck_picker.DeckPickerScreen
 import ua.syt0r.kanji.presentation.screen.main.screen.deck_picker.data.DeckPickerScreenConfiguration
+import ua.syt0r.kanji.presentation.screen.main.screen.deck_settings.DeckSettingsScreen
 import ua.syt0r.kanji.presentation.screen.main.screen.home.HomeScreen
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreen
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenData
@@ -136,6 +137,21 @@ interface MainDestination {
             DeckDetailsScreen(
                 configuration = configuration,
                 mainNavigationState = state
+            )
+        }
+    }
+
+    @Serializable
+    data class DeckSettings(val deckId: Long, val deckName: String) : MainDestination {
+
+        override val analyticsName: String = "deck_settings"
+
+        @Composable
+        override fun Content(state: MainNavigationState) {
+            DeckSettingsScreen(
+                mainNavigationState = state,
+                deckId = deckId,
+                deckName = deckName
             )
         }
     }
@@ -301,6 +317,7 @@ val defaultMainDestinations: List<MainDestinationConfiguration<*>> = listOf(
     MainDestination.DeckPicker::class.configuration(),
     MainDestination.DeckDetails::class.configuration(),
     MainDestination.DeckEdit::class.configuration(),
+    MainDestination.DeckSettings::class.configuration(),
     MainDestination.Info::class.configuration(),
     MainDestination.MojiPractice::class.configuration(),
     MainDestination.VocabPractice::class.configuration(),

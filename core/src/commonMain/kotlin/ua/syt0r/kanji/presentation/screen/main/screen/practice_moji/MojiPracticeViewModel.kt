@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -18,6 +20,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import ua.syt0r.kanji.core.analytics.AnalyticsManager
 import ua.syt0r.kanji.core.japanese.KanaReading
 import ua.syt0r.kanji.core.logger.Logger
@@ -25,6 +30,7 @@ import ua.syt0r.kanji.core.tts.KanaTtsManager
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAnswer
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.MojiPracticeScreenContract.ReviewError
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.MojiPracticeScreenContract.ScreenState
+import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.FixedReviewDays
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeItemData
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeQueueState
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeReviewState
@@ -57,6 +63,7 @@ class MojiPracticeViewModel(
     override val reviewErrors: Flow<ReviewError> = reviewErrorChannel.receiveAsFlow()
     private var kanaAutoReadJob: Job? = null
     private var displayedQueueState: MojiPracticeQueueState? = null
+    private val reviewWrites = Mutex()
 
     override fun initialize(configuration: MojiPracticeScreenConfiguration) {
         if (this::configuration.isInitialized) return
@@ -97,6 +104,29 @@ class MojiPracticeViewModel(
         }
     }
 
+    override fun setFixedDays(item: FixedReviewDays, days: Int) {
+        // Finish an edit even when leaving the field also closes the screen.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                try {
+                    reviewWrites.withLock { practiceQueue.setFixedDays(item, days) }
+                } catch (error: Exception) {
+                    Logger.e(error.stackTraceToString())
+                    reviewErrorChannel.trySend(ReviewError.SaveFailed)
+                }
+            }
+        }
+    }
+
+    override fun submitFixedReview(expected: MojiPracticeReviewState.Writing, days: Int, mistakes: Int) {
+        val displayed = (_state.value as? ScreenState.Review)?.reviewState
+        if (displayed !== expected || expected.fixedDays == null) return
+        runReviewOperation(ReviewError.SaveFailed) {
+            practiceQueue.submitFixedReview(days, mistakes)
+            true
+        }
+    }
+
     override fun undoLastReview() {
         val canUndo = when (val currentState = _state.value) {
             is ScreenState.Review -> currentState.canUndo
@@ -112,7 +142,7 @@ class MojiPracticeViewModel(
         _reviewOperationInProgress.value = true
         viewModelScope.launch {
             try {
-                if (!operation()) reviewErrorChannel.trySend(error)
+                if (!reviewWrites.withLock { operation() }) reviewErrorChannel.trySend(error)
                 showQueueState(practiceQueue.state.value)
             } catch (exception: CancellationException) {
                 throw exception

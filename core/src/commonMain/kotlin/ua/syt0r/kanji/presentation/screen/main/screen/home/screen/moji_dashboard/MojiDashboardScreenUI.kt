@@ -53,6 +53,7 @@ fun MojiDashboardScreenUI(
     sortDecks: (DecksSortRequestData) -> Unit,
     navigateToDeckDetails: (MojiDeckDashboardItem) -> Unit,
     navigateToDeckEdit: (MojiDeckDashboardItem) -> Unit,
+    navigateToDeckSettings: (MojiDeckDashboardItem) -> Unit,
     startQuickPractice: (MojiDeckDashboardItem, ScreenMojiPracticeType, List<String>) -> Unit,
     navigateToDeckPicker: () -> Unit
 ) {
@@ -95,6 +96,7 @@ fun MojiDashboardScreenUI(
                                         showPendingNewIndicator = screenState.listState.showDailyNewIndicator,
                                         navigateToDetails = navigateToDeckDetails,
                                         navigateToEdit = navigateToDeckEdit,
+                                        navigateToSettings = navigateToDeckSettings,
                                         navigateToPractice = startQuickPractice
                                     )
                                 }
@@ -141,6 +143,7 @@ private fun DeckDashboardListState.addBrowseItems(
     showPendingNewIndicator: Boolean,
     navigateToDetails: (MojiDeckDashboardItem) -> Unit,
     navigateToEdit: (MojiDeckDashboardItem) -> Unit,
+    navigateToSettings: (MojiDeckDashboardItem) -> Unit,
     navigateToPractice: (MojiDeckDashboardItem, ScreenMojiPracticeType, List<String>) -> Unit,
 ) = scope.apply {
 
@@ -166,7 +169,7 @@ private fun DeckDashboardListState.addBrowseItems(
                     Icon(Icons.Default.Edit, null)
                     Text(stringResource(Res.string.moji_dashboard_deck_add_remove))
                 }
-                AppDropdownMenuItem(onClick = {}, enabled = false) {
+                AppDropdownMenuItem(onClick = { navigateToSettings(item) }) {
                     Icon(Icons.Outlined.Settings, null)
                     Text(stringResource(Res.string.moji_dashboard_deck_settings))
                 }

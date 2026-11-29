@@ -57,6 +57,7 @@ class SqlDelightMojiPracticeRepository(
             deckIdToMigrate = deckIdToMerge,
             practiceTypes = MojiPracticeType.srsPracticeTypeValues
         )
+        migrateFixedWritingReviews(deckId, deckIdToMerge)
 
         deleteMojiDecks(deckIdToMerge)
     }

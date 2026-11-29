@@ -85,6 +85,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeTo
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeToolbarState
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.MojiPracticeScreenContract.ReviewError
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.MojiPracticeScreenContract.ScreenState
+import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.FixedReviewDays
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeConfiguration
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeReviewState
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeSummaryItem
@@ -102,6 +103,8 @@ fun MojiPracticeScreenUI(
     onConfigured: () -> Unit,
     speakKana: (KanaReading) -> Unit,
     onNextClick: (PracticeAnswer) -> Unit,
+    onFixedDaysChanged: (FixedReviewDays, Int) -> Unit,
+    onFixedReviewConfirmed: (MojiPracticeReviewState.Writing, days: Int, mistakes: Int) -> Unit,
     onUndoClick: () -> Unit,
     onWordClick: (JapaneseWord) -> Unit,
     onSummaryItemCLick: (MojiPracticeSummaryItem) -> Unit,
@@ -176,6 +179,13 @@ fun MojiPracticeScreenUI(
             key(screenState.undoCount) {
                 ReviewState(
                     reviewState = screenState.reviewState,
+                    enabled = !reviewOperationInProgress.value && state.value === screenState,
+                    onFixedDaysChanged = onFixedDaysChanged,
+                    onFixedReviewConfirmed = { item, days, mistakes ->
+                        if (!reviewOperationInProgress.value && state.value === screenState) {
+                            onFixedReviewConfirmed(item, days, mistakes)
+                        }
+                    },
                     onNextClick = { answer ->
                         if (!reviewOperationInProgress.value && state.value === screenState) {
                             onNextClick(answer)
@@ -377,6 +387,9 @@ private fun ConfiguringState(
 @Composable
 private fun ReviewState(
     reviewState: MojiPracticeReviewState,
+    enabled: Boolean,
+    onFixedDaysChanged: (FixedReviewDays, Int) -> Unit,
+    onFixedReviewConfirmed: (MojiPracticeReviewState.Writing, days: Int, mistakes: Int) -> Unit,
     onNextClick: (PracticeAnswer) -> Unit,
     speakKana: (KanaReading) -> Unit,
     onWordClick: (JapaneseWord) -> Unit
@@ -387,6 +400,9 @@ private fun ReviewState(
             layoutConfiguration = reviewState.layout,
             reviewState = reviewState,
             onNextClick = onNextClick,
+            enabled = enabled,
+            onFixedDaysChanged = onFixedDaysChanged,
+            onFixedReviewConfirmed = { days, mistakes -> onFixedReviewConfirmed(reviewState, days, mistakes) },
             speakKana = speakKana,
             onWordClick = onWordClick
         )

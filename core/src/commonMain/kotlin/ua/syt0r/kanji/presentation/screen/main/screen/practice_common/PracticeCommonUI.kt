@@ -750,7 +750,10 @@ fun PracticeSummaryItem(
                     text = stringResource(
                         Res.string.practice_summary_item_insights,
                         totalReviews.getCompleted().toString(),
-                        resolveString { commonPractice.formattedSrsInterval(nextInterval) }
+                        resolveString {
+                            if (nextInterval == Duration.ZERO) stats.todayTitle
+                            else commonPractice.formattedSrsInterval(nextInterval)
+                        }
                     ),
                     fontSize = 12.sp
                 )

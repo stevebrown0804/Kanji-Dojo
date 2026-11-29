@@ -30,6 +30,8 @@ object DefaultMojiPracticeScreenContent : MojiPracticeScreenContract.Content {
             onConfigured = { viewModel.configure() },
             speakKana = { viewModel.speakKana(it) },
             onNextClick = { viewModel.submitAnswer(it) },
+            onFixedDaysChanged = viewModel::setFixedDays,
+            onFixedReviewConfirmed = viewModel::submitFixedReview,
             onUndoClick = { viewModel.undoLastReview() },
             onWordClick = {
                 val destination = MainDestination.Info(it.toInfoScreenData())

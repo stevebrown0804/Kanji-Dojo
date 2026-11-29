@@ -42,6 +42,18 @@
     <string name="moji_dashboard_deck_settings">Settings</string>
     <string name="moji_dashboard_deck_schedule">Schedule</string>
 
+    <string name="deck_settings_back">Back</string>
+    <string name="deck_settings_deck_name">Deck: %1$s</string>
+    <string name="deck_settings_scheduling_type">Scheduling type:</string>
+    <string name="deck_settings_srs_type">SRS-based</string>
+    <string name="deck_settings_fixed_type"># of days</string>
+    <string name="deck_settings_default_days">Default # of days:</string>
+    <string name="deck_settings_increment_days">Increase default days</string>
+    <string name="deck_settings_decrement_days">Decrease default days</string>
+    <string name="deck_settings_load_failed">Could not load deck settings.</string>
+    <string name="deck_settings_save_failed">Could not save deck settings.</string>
+    <string name="deck_settings_retry">Retry</string>
+
     <string name="practice_new_cards_config_title">New cards order</string>
     <string name="practice_new_cards_config_subtitle">Position of new cards in the practice queue</string>
     <string name="practice_new_cards_config_first">First</string>
@@ -50,6 +62,12 @@
 
     <string name="practice_undo_review">Undo last review</string>
     <string name="practice_start_over">Start over</string>
+    <string name="practice_fixed_days">Days</string>
+    <string name="practice_fixed_days_field">Days until next review</string>
+    <string name="practice_fixed_days_default">Deck default</string>
+    <string name="practice_fixed_days_increase">Increase days</string>
+    <string name="practice_fixed_days_decrease">Decrease days</string>
+    <string name="practice_fixed_days_confirm">Schedule next review and continue</string>
     <string name="practice_save_review_failed">Could not save the review.</string>
     <string name="practice_undo_review_failed">Could not undo the review.</string>
     <string name="practice_summary_header_time">Time Spent</string>

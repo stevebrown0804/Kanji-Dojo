@@ -3,8 +3,12 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import ua.syt0r.kanji.core.user_data.database.KanjiDeckTransferMode
+import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingRepository
+import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingSettings
+import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingType
 import ua.syt0r.kanji.core.user_data.database.sqldelight.SqlDelightMojiPracticeRepository
 import ua.syt0r.kanji.core.user_data.db.UserDataDatabase
 
@@ -36,11 +40,13 @@ class OfflineDatabaseMigrationTest {
             """.trimIndent(), 0)
             driver.execute(null, "INSERT INTO text_analysis VALUES (1, 'sample', 100, 'translation', '[]')", 0)
             insertStudyRecords(driver)
+            val before = studyRecords(database)
+            removeFixedReviewSchema(driver)
+            driver.execute(null, "DROP TABLE letter_deck_scheduling", 0)
             driver.execute(null, "DROP TABLE letter_deck_settings", 0)
             driver.execute(null, "DROP TABLE kanji_deck_transfer_settings", 0)
             driver.execute(null, "PRAGMA user_version = 12", 0)
 
-            val before = studyRecords(database)
             UserDataDatabase.Schema.migrate(driver, 12, UserDataDatabase.Schema.version).value
 
             assertFalse("text_analysis" in tableNames(driver))
@@ -61,10 +67,12 @@ class OfflineDatabaseMigrationTest {
     fun originalVersion13ImportPreservesStudyDataAndDefaultsToMove() = withDatabase { manager, driver ->
         val database = UserDataDatabase(driver)
         insertStudyRecords(driver)
+        val before = studyRecords(database)
+        removeFixedReviewSchema(driver)
+        driver.execute(null, "DROP TABLE letter_deck_scheduling", 0)
         driver.execute(null, "DROP TABLE letter_deck_settings", 0)
         driver.execute(null, "DROP TABLE kanji_deck_transfer_settings", 0)
         driver.execute(null, "PRAGMA user_version = 13", 0)
-        val before = studyRecords(database)
 
         UserDataDatabase.Schema.migrate(driver, 13, UserDataDatabase.Schema.version).value
 
@@ -75,6 +83,11 @@ class OfflineDatabaseMigrationTest {
         val options = SqlDelightMojiPracticeRepository(manager).getKanjiDeckTransferOptions()
         assertEquals(KanjiDeckTransferMode.Move, options.mode)
         assertTrue(options.canCopy)
+        assertEquals(
+            MojiDeckSchedulingSettings(MojiDeckSchedulingType.Srs, defaultDays = 0),
+            MojiDeckSchedulingRepository(manager).getSettings(deckId = 1)
+        )
+        assertTrue(MojiDeckSchedulingRepository(manager).getFixedCards(1).isEmpty())
     }
 
     @Test
@@ -83,10 +96,12 @@ class OfflineDatabaseMigrationTest {
             withDatabase { manager, driver ->
                 val database = UserDataDatabase(driver)
                 insertStudyRecords(driver)
+                val before = studyRecords(database)
+                removeFixedReviewSchema(driver)
+                driver.execute(null, "DROP TABLE letter_deck_scheduling", 0)
                 database.userDataQueries.setOnlyAllowSingleDeckPerKanji(singleDeckSetting)
                 driver.execute(null, "DROP TABLE kanji_deck_transfer_settings", 0)
                 driver.execute(null, "PRAGMA user_version = 14", 0)
-                val before = studyRecords(database)
 
                 UserDataDatabase.Schema.migrate(driver, 14, UserDataDatabase.Schema.version).value
 
@@ -100,6 +115,97 @@ class OfflineDatabaseMigrationTest {
                 assertEquals(singleDeckSetting == 0L, options.canCopy)
             }
         }
+    }
+
+    @Test
+    fun version15MigrationAddsIndependentSchedulingSettingsToEachDeck() = withDatabase { manager, driver ->
+        val database = UserDataDatabase(driver)
+        insertStudyRecords(driver)
+        driver.execute(null, "DROP TABLE letter_deck_scheduling", 0)
+        driver.execute(null, "INSERT INTO letter_deck (id, name) VALUES (2, 'Other deck')", 0)
+        val before = studyRecords(database)
+        removeFixedReviewSchema(driver)
+        driver.execute(null, "PRAGMA user_version = 15", 0)
+
+        UserDataDatabase.Schema.migrate(driver, 15, UserDataDatabase.Schema.version).value
+
+        assertEquals(before, studyRecords(database))
+        assertEquals(UserDataDatabase.Schema.version, databaseVersion(driver))
+        val repository = MojiDeckSchedulingRepository(manager)
+        val defaults = MojiDeckSchedulingSettings(MojiDeckSchedulingType.Srs, defaultDays = 0)
+        assertEquals(defaults, repository.getSettings(deckId = 1))
+        repository.setType(deckId = 1, type = MojiDeckSchedulingType.Fixed)
+        repository.setDefaultDays(deckId = 1, days = 9999)
+
+        // A retry after creating the table must preserve any existing settings.
+        driver.execute(null, "PRAGMA user_version = 15", 0)
+        UserDataDatabase.Schema.migrate(driver, 15, UserDataDatabase.Schema.version).value
+        assertEquals(UserDataDatabase.Schema.version, databaseVersion(driver))
+
+        val reopenedRepository = MojiDeckSchedulingRepository(manager)
+        assertEquals(
+            MojiDeckSchedulingSettings(MojiDeckSchedulingType.Fixed, defaultDays = 9999),
+            reopenedRepository.getSettings(deckId = 1)
+        )
+        assertEquals(defaults, reopenedRepository.getSettings(deckId = 2))
+        assertNull(reopenedRepository.getSettings(deckId = 3))
+
+        reopenedRepository.setType(deckId = 1, type = MojiDeckSchedulingType.Srs)
+        assertEquals(
+            MojiDeckSchedulingSettings(MojiDeckSchedulingType.Srs, defaultDays = 9999),
+            repository.getSettings(deckId = 1)
+        )
+    }
+
+    @Test
+    fun deletingOrMergingDecksRemovesTheirSchedulingSettings() = withDatabase { manager, driver ->
+        insertStudyRecords(driver)
+        driver.execute(null, "INSERT INTO letter_deck (id, name) VALUES (2, 'Other deck')", 0)
+        val decks = SqlDelightMojiPracticeRepository(manager)
+        val settings = MojiDeckSchedulingRepository(manager)
+        settings.setDefaultDays(deckId = 1, days = 5)
+        settings.setDefaultDays(deckId = 2, days = 7)
+
+        decks.deleteDeck(id = 1)
+        decks.createDeckAndMerge(title = "Merged deck", deckIdToMerge = listOf(2))
+        settings.setDefaultDays(deckId = 1, days = 8)
+        settings.setType(deckId = 2, type = MojiDeckSchedulingType.Fixed)
+
+        val remainingSettings = driver.executeQuery(
+            null,
+            "SELECT COUNT(*) FROM letter_deck_scheduling",
+            { cursor ->
+                cursor.next()
+                QueryResult.Value(cursor.getLong(0)!!)
+            },
+            0
+        ).value
+        assertEquals(0L, remainingSettings)
+    }
+
+    @Test
+    fun version16MigrationAddsFixedReviewsWithoutChangingExistingSchedules() = withDatabase { manager, driver ->
+        val database = UserDataDatabase(driver)
+        insertStudyRecords(driver)
+        val before = studyRecords(database)
+        val schedules = MojiDeckSchedulingRepository(manager)
+        schedules.setType(1, MojiDeckSchedulingType.Fixed)
+        schedules.setDefaultDays(1, 8)
+        removeFixedReviewSchema(driver)
+        driver.execute(null, "PRAGMA user_version = 16", 0)
+
+        UserDataDatabase.Schema.migrate(driver, 16, UserDataDatabase.Schema.version).value
+        assertEquals(before, studyRecords(database))
+        assertEquals(UserDataDatabase.Schema.version, databaseVersion(driver))
+        assertTrue(schedules.getFixedCards(1).isEmpty())
+        assertEquals(MojiDeckSchedulingSettings(MojiDeckSchedulingType.Fixed, 8), schedules.getSettings(1))
+    }
+
+    private fun removeFixedReviewSchema(driver: JdbcSqliteDriver) {
+        driver.execute(null, "DROP VIEW all_review_history", 0)
+        driver.execute(null, "DROP VIEW deck_fixed_card", 0)
+        driver.execute(null, "DROP TABLE fixed_writing_review", 0)
+        driver.execute(null, "DROP TABLE letter_deck_days_override", 0)
     }
 
     private fun insertStudyRecords(driver: JdbcSqliteDriver) {

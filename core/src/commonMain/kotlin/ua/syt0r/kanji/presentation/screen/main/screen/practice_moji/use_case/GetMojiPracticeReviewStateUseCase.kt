@@ -25,6 +25,7 @@ class DefaultGetMojiPracticeReviewStateUseCase(
                     layout = descriptor.layoutConfiguration,
                     itemData = data,
                     answers = queueState.answers,
+                    fixedDays = queueState.fixedDays,
                     studyWriterState = when (
                         descriptor.shouldStudy && queueState.currentItemRepeat == 0
                     ) {
@@ -58,7 +59,7 @@ class DefaultGetMojiPracticeReviewStateUseCase(
                 MojiPracticeReviewState.Reading(
                     layout = descriptor.layoutConfiguration,
                     itemData = queueState.data as MojiPracticeItemData.ReadingData,
-                    answers = queueState.answers
+                    answers = checkNotNull(queueState.answers)
                 )
             }
         }

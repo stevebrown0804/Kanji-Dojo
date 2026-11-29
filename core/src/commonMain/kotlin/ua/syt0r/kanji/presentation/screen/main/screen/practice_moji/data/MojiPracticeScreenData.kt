@@ -86,6 +86,13 @@ sealed interface MojiPracticeLayoutConfiguration {
 }
 
 
+data class FixedReviewDays(
+    val deckId: Long,
+    val character: String,
+    val defaultDays: Int,
+    val overrideDays: Int?
+)
+
 sealed interface MojiPracticeReviewState {
 
     val layout: MojiPracticeLayoutConfiguration
@@ -94,9 +101,10 @@ sealed interface MojiPracticeReviewState {
     data class Writing(
         override val layout: MojiPracticeLayoutConfiguration.WritingLayoutConfiguration,
         override val itemData: MojiPracticeItemData.WritingData,
-        val answers: PracticeAnswers,
+        val answers: PracticeAnswers?,
         val studyWriterState: CharacterWriterState?,
-        val reviewWriterState: CharacterWriterState
+        val reviewWriterState: CharacterWriterState,
+        val fixedDays: FixedReviewDays? = null
     ) : MojiPracticeReviewState {
         val isStudyMode = mutableStateOf(value = studyWriterState != null)
         val writerState: State<CharacterWriterState> = derivedStateOf {

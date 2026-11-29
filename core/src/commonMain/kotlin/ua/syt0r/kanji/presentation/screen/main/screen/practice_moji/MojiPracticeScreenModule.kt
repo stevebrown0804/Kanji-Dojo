@@ -2,6 +2,7 @@ package ua.syt0r.kanji.presentation.screen.main.screen.practice_moji
 
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import ua.syt0r.kanji.core.user_data.preferences.PreferencesContract
 import ua.syt0r.kanji.presentation.multiplatformViewModel
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.use_case.DefaultGetMojiPracticeConfigurationUseCase
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.use_case.DefaultGetMojiPracticeQueueDataUseCase
@@ -19,7 +20,8 @@ val mojiPracticeScreenModule = module {
     factory<GetMojiPracticeConfigurationUseCase> {
         DefaultGetMojiPracticeConfigurationUseCase(
             practicePreferences = get(),
-            srsCardRepository = get()
+            srsCardRepository = get(),
+            schedulingRepository = get()
         )
     }
 
@@ -32,7 +34,6 @@ val mojiPracticeScreenModule = module {
     factory<GetMojiPracticeQueueDataUseCase> {
         DefaultGetMojiPracticeQueueDataUseCase(
             practicePreferences = get(),
-            srsCardRepository = get(),
             configurationUpdateScope = it.component1()
         )
     }
@@ -50,12 +51,15 @@ val mojiPracticeScreenModule = module {
     }
 
     factory<MojiPracticeQueue>(named<MojiPracticeScreenContract>()) {
+        val preferences = get<PreferencesContract.AppPreferences>()
         DefaultMojiPracticeQueue(
             coroutineScope = it.component1(),
             timeUtils = get(),
             srsCardRepository = get(),
             srsScheduler = get(),
             getQueueItemDataUseCase = get(),
+            schedulingRepository = get(),
+            dailyResetTime = { preferences.dailyResetTime.get() },
             reviewHistoryRepository = get(),
             analyticsManager = get()
         )

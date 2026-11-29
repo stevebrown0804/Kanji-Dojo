@@ -7,6 +7,7 @@ import ua.syt0r.kanji.core.japanese.KanaReading
 import ua.syt0r.kanji.presentation.screen.main.MainNavigationState
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAnswer
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeQueueProgress
+import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.FixedReviewDays
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeConfiguration
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeReviewState
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeScreenConfiguration
@@ -41,6 +42,8 @@ interface MojiPracticeScreenContract {
         fun configure()
 
         fun submitAnswer(answer: PracticeAnswer)
+        fun setFixedDays(item: FixedReviewDays, days: Int)
+        fun submitFixedReview(expected: MojiPracticeReviewState.Writing, days: Int, mistakes: Int)
         fun undoLastReview()
         fun speakKana(reading: KanaReading)
         fun finishPractice()

@@ -12,7 +12,6 @@ import ua.syt0r.kanji.core.srs.SrsScheduler
 import ua.syt0r.kanji.core.time.TimeUtils
 import ua.syt0r.kanji.core.user_data.database.ReviewHistoryRepository
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.BasePracticeQueue
-import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeAnswers
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_common.PracticeQueue
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_vocab.data.VocabPracticeQueueItem
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_vocab.data.VocabPracticeQueueItemDescriptor
@@ -81,14 +80,11 @@ class DefaultVocabPracticeQueue(
 
     override fun getLoadingState(): VocabPracticeQueueState = VocabPracticeQueueState.Loading
 
-    override suspend fun getReviewState(
-        item: VocabPracticeQueueItem,
-        answers: PracticeAnswers
-    ): VocabPracticeQueueState {
+    override suspend fun getReviewState(item: VocabPracticeQueueItem): VocabPracticeQueueState {
         return VocabPracticeQueueState.Review(
             progress = getProgress(),
             state = item.data.await().toReviewState(coroutineScope),
-            answers = answers
+            answers = getSrsAnswers(item.srsCard)
         )
     }
 

@@ -39,6 +39,8 @@ fun Module.addUserDataDatabaseDefinitions() {
         )
     }
 
+    single { MojiDeckSchedulingRepository(databaseManager = get()) }
+
     single<VocabPracticeRepository> {
         SqlDelightVocabPracticeRepository(
             databaseManager = get()

@@ -66,8 +66,13 @@ data class SrsCardData(
     val firstReviewSrsDate: LocalDate?,
     val lastReview: Instant?,
     val lastReviewSrsDate: LocalDate?,
-    val expectedReviewDate: LocalDate?
-)
+    val expectedReviewDate: LocalDate?,
+    val fixedDeckId: Long? = null
+) {
+    val scheduleKey get() = ReviewScheduleKey(key, fixedDeckId)
+    // Several fixed decks can display the same past SRS review while awaiting their own first review.
+    val lastReviewKey get() = if (card != null) ReviewScheduleKey(key) else scheduleKey
+}
 
 sealed interface DeckLimit {
 

@@ -57,6 +57,18 @@
     <string name="moji_dashboard_deck_settings">設定</string>
     <string name="moji_dashboard_deck_schedule">スケジュール</string>
 
+    <string name="deck_settings_back">戻る</string>
+    <string name="deck_settings_deck_name">デッキ：%1$s</string>
+    <string name="deck_settings_scheduling_type">復習スケジュールの種類：</string>
+    <string name="deck_settings_srs_type">SRS方式</string>
+    <string name="deck_settings_fixed_type">日数指定</string>
+    <string name="deck_settings_default_days">既定の日数：</string>
+    <string name="deck_settings_increment_days">既定の日数を増やす</string>
+    <string name="deck_settings_decrement_days">既定の日数を減らす</string>
+    <string name="deck_settings_load_failed">デッキの設定を読み込めませんでした。</string>
+    <string name="deck_settings_save_failed">デッキの設定を保存できませんでした。</string>
+    <string name="deck_settings_retry">再試行</string>
+
     <string name="practice_new_cards_config_title">未習カードの順番</string>
     <string name="practice_new_cards_config_subtitle">習カードが練習キューに入る位置</string>
     <string name="practice_new_cards_config_first">最初</string>
@@ -77,6 +89,12 @@
 
     <string name="practice_undo_review">直前の復習を取り消す</string>
     <string name="practice_start_over">最初から書き直す</string>
+    <string name="practice_fixed_days">日数</string>
+    <string name="practice_fixed_days_field">次の復習までの日数</string>
+    <string name="practice_fixed_days_default">デッキの既定値</string>
+    <string name="practice_fixed_days_increase">日数を増やす</string>
+    <string name="practice_fixed_days_decrease">日数を減らす</string>
+    <string name="practice_fixed_days_confirm">次回の復習を設定して続ける</string>
     <string name="practice_save_review_failed">復習結果を保存できませんでした。</string>
     <string name="practice_undo_review_failed">復習結果を取り消せませんでした。</string>
     <string name="practice_summary_header_time">時間</string>

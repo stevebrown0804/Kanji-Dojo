@@ -2,6 +2,7 @@ package ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data
 
 import kotlinx.coroutines.Deferred
 import ua.syt0r.kanji.core.srs.MojiPracticeType
+import ua.syt0r.kanji.core.srs.ReviewScheduleKey
 import ua.syt0r.kanji.core.srs.SrsCard
 import ua.syt0r.kanji.core.srs.SrsCardKey
 import ua.syt0r.kanji.core.stroke_evaluator.KanjiStrokeEvaluator
@@ -22,7 +23,8 @@ sealed interface MojiPracticeQueueState {
         val data: MojiPracticeItemData,
         val currentItemRepeat: Int,
         val progress: PracticeQueueProgress,
-        val answers: PracticeAnswers,
+        val answers: PracticeAnswers?,
+        val fixedDays: FixedReviewDays?,
         val canUndo: Boolean,
         val undoCount: Int
     ) : MojiPracticeQueueState
@@ -50,7 +52,9 @@ sealed interface MojiPracticeQueueItemDescriptor {
         override val layoutConfiguration: MojiPracticeLayoutConfiguration.WritingLayoutConfiguration,
         val inputMode: WritingPracticeInputMode,
         val evaluator: KanjiStrokeEvaluator,
-        val shouldStudy: Boolean
+        val shouldStudy: Boolean,
+        val fixedDays: FixedReviewDays? = null,
+        val shuffle: Boolean = false
     ) : MojiPracticeQueueItemDescriptor {
         override val practiceType = MojiPracticeType.Writing
     }
@@ -69,12 +73,16 @@ sealed interface MojiPracticeQueueItemDescriptor {
 data class MojiPracticeQueueItem(
     val descriptor: MojiPracticeQueueItemDescriptor,
     override val srsCardKey: SrsCardKey,
-    override val srsCard: SrsCard,
+    override val srsCard: SrsCard?,
     override val deckId: Long,
     override val repeats: Int,
     override val totalMistakes: Int,
-    override val data: Deferred<MojiPracticeItemData>
+    override val data: Deferred<MojiPracticeItemData>,
+    val lastFixedInterval: Duration? = null
 ) : PracticeQueueItem<MojiPracticeQueueItem> {
+
+    val fixedDays get() = (descriptor as? MojiPracticeQueueItemDescriptor.Writing)?.fixedDays
+    override val scheduleKey = ReviewScheduleKey(srsCardKey, fixedDays?.deckId)
 
     override fun copyForRepeat(answer: PracticeAnswer): MojiPracticeQueueItem {
         return copy(

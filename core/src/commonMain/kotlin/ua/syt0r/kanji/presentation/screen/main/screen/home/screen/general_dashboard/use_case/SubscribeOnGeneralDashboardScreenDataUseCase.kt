@@ -28,6 +28,7 @@ import ua.syt0r.kanji.core.refreshableDataProducerFlow
 import ua.syt0r.kanji.core.srs.MojiPracticeType
 import ua.syt0r.kanji.core.srs.MojiSrsDeck
 import ua.syt0r.kanji.core.srs.MojiSrsManager
+import ua.syt0r.kanji.core.srs.ReviewScheduleKey
 import ua.syt0r.kanji.core.srs.SrsDecksData
 import ua.syt0r.kanji.core.srs.VocabPracticeType
 import ua.syt0r.kanji.core.srs.VocabSrsDeck
@@ -44,7 +45,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.general_dashbo
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.general_dashboard.StudyTargetPracticeOptions
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.general_dashboard.StudyTargetProgress
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.general_dashboard.StudyTargetState
-import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeScreenConfiguration
+import ua.syt0r.kanji.presentation.screen.main.screen.practice_moji.data.MojiPracticeScreenConfiguration.Card as MojiPracticeCard
 import ua.syt0r.kanji.presentation.screen.main.screen.practice_vocab.data.VocabPracticeScreenConfiguration
 import kotlin.time.Duration.Companion.days
 
@@ -146,28 +147,28 @@ class DefaultSubscribeOnGeneralDashboardScreenDataUseCase(
     ): StudyTargetProgress {
         if (decksData.decks.isEmpty()) return StudyTargetProgress.NoDecks
 
-        val combinedDailyNew = mutableMapOf<String, Long>()
-        val combinedDailyDue = mutableMapOf<String, Long>()
+        val combinedDailyNew = mutableMapOf<ReviewScheduleKey, MojiPracticeCard>()
+        val combinedDailyDue = mutableMapOf<ReviewScheduleKey, MojiPracticeCard>()
         val combinedNotNew = mutableSetOf<String>()
 
-        decksData.decks
-            .map { it.id to it.progressMap.getValue(practiceType) }
-            .forEach { (deckId, srsProgress) ->
-                srsProgress.dailyNew.associateWith { deckId }
-                    .forEach { combinedDailyNew[it.key] = it.value }
-                srsProgress.dailyDue.associateWith { deckId }
-                    .forEach { combinedDailyDue[it.key] = it.value }
-
-                combinedNotNew.addAll(srsProgress.due)
-                combinedNotNew.addAll(srsProgress.done)
+        for (deck in decksData.decks) {
+            val progress = deck.progressMap.getValue(practiceType)
+            fun addCards(items: List<String>, destination: MutableMap<ReviewScheduleKey, MojiPracticeCard>) {
+                for (moji in items) {
+                    val key = progress.itemsData.getValue(moji).scheduleKey
+                    destination[key] = MojiPracticeCard(moji, deck.id)
+                }
             }
+            addCards(progress.dailyNew, combinedDailyNew)
+            addCards(progress.dailyDue, combinedDailyDue)
+            combinedNotNew.addAll(progress.due)
+            combinedNotNew.addAll(progress.done)
+        }
 
         val leftover = decksData.dailyProgress.leftoversByPracticeTypeMap.getValue(practiceType)
 
-        fun Pair<String, Long>.mapToCard() = MojiPracticeScreenConfiguration.Card(first, second)
-
-        val resultNew = combinedDailyNew.toList().take(leftover.new).map { it.mapToCard() }
-        val dueCards = combinedDailyDue.toList().take(leftover.due).map { it.mapToCard() }
+        val resultNew = combinedDailyNew.values.take(leftover.new)
+        val dueCards = combinedDailyDue.values.take(leftover.due)
         val combinedCards = resultNew.plus(dueCards)
 
         return StudyTargetProgress.WithDecks(

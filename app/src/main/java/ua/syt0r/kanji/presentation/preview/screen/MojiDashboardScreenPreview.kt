@@ -70,6 +70,7 @@ private fun ScreenPreview(
                 sortDecks = { },
                 navigateToDeckDetails = {},
                 navigateToDeckEdit = {},
+                navigateToDeckSettings = {},
                 startQuickPractice = { _, _, _ -> },
                 navigateToDeckPicker = {}
             )

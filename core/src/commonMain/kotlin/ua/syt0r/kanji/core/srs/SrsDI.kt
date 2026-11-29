@@ -21,6 +21,7 @@ fun Module.applySrsDefinitions() {
     single<MojiSrsManager> {
         DefaultMojiSrsManager(
             dailyLimitManager = get(),
+            schedulingRepository = get(),
             practiceRepository = get(),
             srsCardRepository = get(),
             reviewHistoryRepository = get(),

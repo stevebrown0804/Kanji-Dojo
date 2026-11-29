@@ -5,8 +5,6 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import ua.syt0r.kanji.core.srs.MojiPracticeType
-import ua.syt0r.kanji.core.srs.SrsCardRepository
 import ua.syt0r.kanji.core.stroke_evaluator.AltKanjiStrokeEvaluator
 import ua.syt0r.kanji.core.stroke_evaluator.DefaultKanjiStrokeEvaluator
 import ua.syt0r.kanji.core.user_data.preferences.PreferencesContract
@@ -25,7 +23,6 @@ interface GetMojiPracticeQueueDataUseCase {
 
 class DefaultGetMojiPracticeQueueDataUseCase(
     private val practicePreferences: PreferencesContract.PracticePreferences,
-    private val srsCardRepository: SrsCardRepository,
     private val configurationUpdateScope: CoroutineScope
 ) : GetMojiPracticeQueueDataUseCase {
 
@@ -66,25 +63,22 @@ class DefaultGetMojiPracticeQueueDataUseCase(
 
                 configuration.unfilteredResultCardsList.value
                     .take(configuration.selectorState.selectedCountIntState.value)
-                    .map { (character, deckId) ->
+                    .map { card ->
                         val shouldStudy: Boolean = when (configuration.hintMode.value) {
-                            WritingPracticeHintMode.OnlyNew -> {
-                                val isNew = srsCardRepository
-                                    .get(MojiPracticeType.Writing.toSrsKey(character)) == null
-                                isNew
-                            }
-
+                            WritingPracticeHintMode.OnlyNew -> card.isNew
                             WritingPracticeHintMode.All -> true
                             WritingPracticeHintMode.None -> false
                         }
                         MojiPracticeQueueItemDescriptor.Writing(
-                            character = character,
-                            deckId = deckId,
+                            character = card.moji,
+                            deckId = card.deckId,
                             romajiReading = configuration.useRomajiForKanaWords.value,
                             layoutConfiguration = layout,
                             inputMode = configuration.inputMode.value,
                             evaluator = evaluator,
-                            shouldStudy = shouldStudy
+                            shouldStudy = shouldStudy,
+                            fixedDays = card.fixedDays,
+                            shuffle = configuration.selectorState.shuffle.value
                         )
                     }
             }

@@ -173,7 +173,7 @@ class MojiTerminologyCompatibilityTest {
     }
 }
 
-private class InMemoryPreferencesDataStore : DataStore<Preferences> {
+internal class InMemoryPreferencesDataStore : DataStore<Preferences> {
     override val data = MutableStateFlow(emptyPreferences())
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {

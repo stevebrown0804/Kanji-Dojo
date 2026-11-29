@@ -10,6 +10,7 @@ import ua.syt0r.kanji.core.user_data.database.ReviewHistoryStatItem
 import ua.syt0r.kanji.core.user_data.database.StreakData
 import ua.syt0r.kanji.core.user_data.database.UserDataDatabaseContract
 import ua.syt0r.kanji.core.userdata.db.Review_history
+import ua.syt0r.kanji.core.userdata.db.UserDataQueries
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -28,7 +29,7 @@ class SqlDelightReviewHistoryRepository(
         start: Instant,
         end: Instant
     ): List<ReviewHistoryItem> = userDataDatabaseManager.readTransaction {
-        getReviewHistory(start.toEpochMilliseconds(), end.toEpochMilliseconds())
+        getReviewHistory(start.toEpochMilliseconds(), end.toEpochMilliseconds(), ::Review_history)
             .executeAsList()
             .map { it.converted() }
     }
@@ -37,7 +38,7 @@ class SqlDelightReviewHistoryRepository(
         key: String,
         practiceType: Long
     ): Instant? = userDataDatabaseManager.readTransaction {
-        getFirstReview(key, practiceType)
+        getFirstReview(key, practiceType, ::Review_history)
             .executeAsOneOrNull()
             ?.converted()
             ?.timestamp
@@ -142,3 +143,12 @@ internal fun ReviewHistoryItem.toRow(): Review_history = Review_history(
     mistakes = mistakes.toLong(),
     deck_id = deckId
 )
+
+internal fun UserDataQueries.availableReviewTimestamp(item: ReviewHistoryItem): Long {
+    // Preserve both reviews if two completions share a millisecond.
+    var timestamp = item.timestamp.toEpochMilliseconds()
+    while (reviewExistsAt(item.key, item.practiceType, timestamp).executeAsOne()) {
+        timestamp++
+    }
+    return timestamp
+}

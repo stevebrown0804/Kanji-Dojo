@@ -1,4 +1,4 @@
-PRAGMA user_version = 15;
+PRAGMA user_version = 17;
 
 getLastInsertRowId:
 SELECT last_insert_rowid();
@@ -19,16 +19,68 @@ CREATE TABLE IF NOT EXISTS letter_deck_entry (
     FOREIGN KEY(deck_id) REFERENCES letter_deck(id) ON UPDATE NO ACTION ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS letter_deck_scheduling (
+    deck_id INTEGER PRIMARY KEY NOT NULL,
+    scheduling_type TEXT NOT NULL DEFAULT 'SRS' CHECK (scheduling_type IN ('SRS', 'Fixed')),
+    default_scheduling_days INTEGER NOT NULL DEFAULT 0
+        CHECK (default_scheduling_days BETWEEN 0 AND 9999),
+    FOREIGN KEY(deck_id) REFERENCES letter_deck(id) ON DELETE CASCADE
+);
+
+-- A missing override inherits the current deck setting.
+CREATE TABLE IF NOT EXISTS letter_deck_days_override (
+    deck_id INTEGER NOT NULL,
+    character TEXT NOT NULL,
+    days INTEGER NOT NULL CHECK (days BETWEEN 0 AND 9999),
+    PRIMARY KEY(deck_id, character),
+    FOREIGN KEY(deck_id) REFERENCES letter_deck(id) ON DELETE CASCADE
+);
+
+-- Each completed fixed-day drawing records its due date in the review itself.
+CREATE TABLE IF NOT EXISTS fixed_writing_review (
+    id INTEGER PRIMARY KEY NOT NULL,
+    deck_id INTEGER NOT NULL,
+    character TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    duration INTEGER NOT NULL,
+    mistakes INTEGER NOT NULL,
+    due_day INTEGER NOT NULL,
+    UNIQUE(character, timestamp)
+);
+
+CREATE INDEX IF NOT EXISTS fixed_writing_review_deck_character
+ON fixed_writing_review(deck_id, character);
+
+CREATE VIEW IF NOT EXISTS deck_fixed_card AS
+SELECT entry.deck_id, entry.character, preference.days AS override_days,
+       latest.timestamp AS last_review, latest.due_day,
+       (SELECT MIN(timestamp) FROM fixed_writing_review
+        WHERE deck_id = entry.deck_id AND character = entry.character) AS first_review,
+       (SELECT COUNT(*) FROM fixed_writing_review
+        WHERE deck_id = entry.deck_id AND character = entry.character) AS reviews
+FROM letter_deck_entry AS entry
+LEFT JOIN letter_deck_days_override AS preference
+    ON preference.deck_id = entry.deck_id AND preference.character = entry.character
+LEFT JOIN fixed_writing_review AS latest ON latest.id = (
+    SELECT MAX(id) FROM fixed_writing_review
+    WHERE deck_id = entry.deck_id AND character = entry.character
+)
+WHERE preference.days IS NOT NULL OR latest.id IS NOT NULL;
+
 insertMojiDeck:
 INSERT INTO letter_deck(name, position)
 SELECT ?, IFNULL(MAX(position) + 1, 0) FROM letter_deck;
 
 deleteMojiDeck {
+    DELETE FROM letter_deck_days_override WHERE deck_id=:id;
+    DELETE FROM letter_deck_scheduling WHERE deck_id=:id;
     DELETE FROM letter_deck WHERE id=:id;
     DELETE FROM letter_deck_entry WHERE deck_id=:id;
 }
 
 deleteMojiDecks {
+    DELETE FROM letter_deck_days_override WHERE deck_id IN :deckIds;
+    DELETE FROM letter_deck_scheduling WHERE deck_id IN :deckIds;
     DELETE FROM letter_deck WHERE id IN :deckIds;
     DELETE FROM letter_deck_entry WHERE deck_id IN :deckIds;
 }
@@ -45,11 +97,65 @@ SELECT * FROM letter_deck;
 getMojiDeck:
 SELECT * FROM letter_deck WHERE id=?;
 
+getMojiDeckSchedulingSettings:
+SELECT COALESCE(settings.scheduling_type, 'SRS') AS scheduling_type,
+       COALESCE(settings.default_scheduling_days, 0) AS default_scheduling_days
+FROM letter_deck AS deck
+LEFT JOIN letter_deck_scheduling AS settings ON settings.deck_id = deck.id
+WHERE deck.id = :deckId;
+
+initializeMojiDeckSchedulingSettings:
+INSERT OR IGNORE INTO letter_deck_scheduling (deck_id)
+SELECT id FROM letter_deck WHERE id = :deckId;
+
+setMojiDeckSchedulingType:
+UPDATE letter_deck_scheduling SET scheduling_type = :schedulingType WHERE deck_id = :deckId;
+
+setMojiDeckDefaultSchedulingDays:
+UPDATE letter_deck_scheduling SET default_scheduling_days = :days WHERE deck_id = :deckId;
+
+deleteOverridesMatchingDefault:
+DELETE FROM letter_deck_days_override WHERE deck_id = :deckId AND days = :days;
+
+getDeckFixedCards:
+SELECT * FROM deck_fixed_card WHERE deck_id = :deckId;
+
+getDeckFixedCard:
+SELECT * FROM deck_fixed_card WHERE deck_id = :deckId AND character = :character;
+
+getFixedCardDeckDefault:
+SELECT settings.default_scheduling_days FROM letter_deck_scheduling AS settings
+JOIN letter_deck_entry AS entry ON entry.deck_id = settings.deck_id
+WHERE settings.deck_id = :deckId AND entry.character = :character AND settings.scheduling_type = 'Fixed';
+
+putFixedDaysOverride:
+INSERT OR REPLACE INTO letter_deck_days_override (deck_id, character, days)
+VALUES (:deckId, :character, :days);
+
+deleteFixedDaysOverride:
+DELETE FROM letter_deck_days_override WHERE deck_id = :deckId AND character = :character;
+
+insertFixedReview:
+INSERT INTO fixed_writing_review (deck_id, character, timestamp, duration, mistakes, due_day)
+VALUES (:deckId, :character, :timestamp, :duration, :mistakes, :dueDay);
+
+lastFixedReview:
+SELECT * FROM fixed_writing_review WHERE deck_id = :deckId AND character = :character
+ORDER BY id DESC LIMIT 1;
+
+latestFixedReviewByDeck:
+SELECT deck_id, MAX(timestamp) AS last_review FROM fixed_writing_review GROUP BY deck_id;
+
+deleteFixedReview:
+DELETE FROM fixed_writing_review WHERE id = ?;
+
 insertOrIgnoreMojiDeckEntry:
 INSERT OR IGNORE INTO letter_deck_entry (character,deck_id) VALUES (?,?);
 
-deleteMojiDeckEntry:
-DELETE FROM letter_deck_entry WHERE deck_id=? AND character=?;
+deleteMojiDeckEntry {
+    DELETE FROM letter_deck_days_override WHERE deck_id=:deckId AND character=:character;
+    DELETE FROM letter_deck_entry WHERE deck_id=:deckId AND character=:character;
+}
 
 migrateMojiDeckEntries:
 UPDATE OR REPLACE letter_deck_entry
@@ -171,6 +277,12 @@ CREATE TABLE IF NOT EXISTS review_history(
     PRIMARY KEY(key, practice_type, timestamp)
 );
 
+-- Moji writing is practice type 0. Fixed-day drawings have no SRS grade.
+CREATE VIEW IF NOT EXISTS all_review_history AS
+SELECT key, practice_type, timestamp, duration, grade, mistakes, deck_id FROM review_history
+UNION ALL
+SELECT character, 0, timestamp, duration, -1, mistakes, deck_id FROM fixed_writing_review;
+
 upsertReview:
 INSERT OR REPLACE INTO review_history
 VALUES ?;
@@ -179,13 +291,17 @@ getReviewAt:
 SELECT * FROM review_history
 WHERE key = :itemKey AND practice_type = :practiceType AND timestamp = :reviewTime;
 
+reviewExistsAt:
+SELECT EXISTS(SELECT 1 FROM all_review_history
+WHERE key = :itemKey AND practice_type = :practiceType AND timestamp = :reviewTime);
+
 deleteReviewAt:
 DELETE FROM review_history
 WHERE key = :itemKey AND practice_type = :practiceType AND timestamp = :reviewTime;
 
 getReviewHistory:
 SELECT key, practice_type, timestamp, duration, grade, mistakes, deck_id
-FROM review_history
+FROM all_review_history
 WHERE timestamp > :start AND timestamp < :end;
 
 migrateDeckForReviewHistory:
@@ -193,48 +309,51 @@ UPDATE OR REPLACE review_history
 SET deck_id = :deckId
 WHERE deck_id IN :deckIdToMigrate AND practice_type IN :practiceTypes;
 
+migrateFixedWritingReviews:
+UPDATE fixed_writing_review SET deck_id = :deckId WHERE deck_id IN :deckIdToMigrate;
+
 getFirstReview:
 SELECT key, practice_type, timestamp, duration, grade, mistakes, deck_id
-FROM review_history
+FROM all_review_history
 WHERE key = :itemKey AND practice_type = :practiceType
 ORDER BY timestamp
 LIMIT 1;
 
 getLastReview:
 SELECT key, practice_type, timestamp, duration, grade, mistakes, deck_id
-FROM review_history
+FROM all_review_history
 WHERE key = :itemKey AND practice_type = :practiceType
 ORDER BY timestamp DESC
 LIMIT 1;
 
 getLastDeckReview:
 SELECT MAX(timestamp)
-FROM review_history
+FROM all_review_history
 WHERE deck_id = :deckId AND practice_type IN :practiceTypes
 LIMIT 1;
 
 getTotalReviewsCount:
 SELECT COUNT(*)
-FROM review_history;
+FROM all_review_history;
 
 getTotalReviewsCountOfType:
 SELECT COUNT(*)
-FROM review_history
+FROM all_review_history
 WHERE key = :key AND practice_type = :practiceType;
 
 getUniqueReviewItemsCountForPracticeTypes:
 SELECT COUNT(DISTINCT key)
-FROM review_history
+FROM all_review_history
 WHERE practice_type IN :practiceTypes;
 
 getTotalReviewsDuration:
 SELECT SUM(CASE WHEN duration > :reviewDurationLimit THEN :reviewDurationLimit ELSE duration END)
-FROM review_history;
+FROM all_review_history;
 
 getReviewStreaks:
 WITH DateList AS (
     SELECT DISTINCT date(round(timestamp / 1000 - :offset_millis / 1000), 'unixepoch', 'localtime') AS date
-    FROM review_history
+    FROM all_review_history
 ),
 DateWithLag AS (
     SELECT

@@ -28,6 +28,9 @@ fun MojiDashboardScreen(
             val configuration = DeckEditScreenConfiguration.MojiDeck.Edit(it.title, it.deckId)
             mainNavigationState.navigate(MainDestination.DeckEdit(configuration))
         },
+        navigateToDeckSettings = {
+            mainNavigationState.navigate(MainDestination.DeckSettings(it.deckId, it.title))
+        },
         startQuickPractice = { item, practiceType, moji ->
             val destination: MainDestination.MojiPractice = MainDestination.MojiPractice(
                 configuration = MojiPracticeScreenConfiguration(
