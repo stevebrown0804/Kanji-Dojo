@@ -26,8 +26,8 @@ Kanji Dojo Project Todos
 		A thought: Retreiving a card ahead of schedule seems like a way to screw with the SRS's schedule, so we might give the option of not affecting scheduling, but rather just re-setting it to what it was before a review.  Or we can give the option of screwing with the SRS's scheduling, I guess -- who are we to decide how the user uses the app.
 
 * 'Triggers,' which allow for changing kanji/review state in reaction to an in-app occurence.  We'll likely restrict this to in-review occurences and 'scheduling' and 'deck' state things, but we'll see.
-	*RELATED: One of the events I'd like to attach a trigger to is "consecutive flawless practices of a kanji;" I'm not sure atm if the app will identify those, though; let's check and see
-		* A reminder: We want to let the user use 'restart' and 'undo' freely, without interrupting things like 'flawless practice' chains
+	* Reminder: One of the events I'd like to attach a trigger to is "consecutive flawless practices of a kanji"
+		* We added both a classifier for 'flawless practice' (defined a bit arbitrarily, so be ready to define some user settings to allow user control of the criteria) and a 'consecutive flawless practiecs' running count to the user DB
 		
 * Give the user a way to back up the user DB to a non-local device without using the cloud functionality of the original app.
 	eg. Google drive, email, etc.
