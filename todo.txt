@@ -1,0 +1,46 @@
+Kanji Dojo Project Todos
+
+* Configurable "draw this kanji" review prompts
+	* Allow the user to choose which elements appear and how they are arranged
+	* Also:
+		- Add a "not [a certain kanji or list of kanji]" element.
+		- Offer a separate option to show the number of pieces that make up the
+		  kanji. For example, 休 (yasumi) has two pieces, person (亻) and tree (木).
+		  The label for this featuer is currently undecided; possibilities include "pieces," "radicals,"
+		  "components," or possibly something else.
+		- Allow elements to be marked as hints, initially occluded (for example,
+		  by a colored rectangle).
+		- Provide a configuration UI with a floating toolbar for adding elements.
+		- Long-press an element to open a popup menu with "remove" and "lock"
+		  options, plus possible additional options to be decided.
+		- Give each element a resizable bounding rectangle.
+
+* User-managed example vocabulary: add words absent from the existing list, reorder the list, and choose which words appear on each kanji's writing prompt. This includes importing prefecture, station, and train-line names from the railway database, plus city names if a suitable source is available.
+	* [Possibly someday] Integration with the 'text intput to tag-filterable word-frequency lists' app
+		* ie. 
+			* Allow the user to import one or more and select a tag-filterable word frequency list
+			* Display words (filtered to the particular kanji being featured on the review sheet) in the order in which they appear in that list
+
+* Deck option (tentatively called "spigatable") that allows retrieving one or more cards from the scheduler before they are due. Interactivity with SRS
+    is under consideration.
+		A thought: Retreiving a card ahead of schedule seems like a way to screw with the SRS's schedule, so we might give the option of not affecting scheduling, but rather just re-setting it to what it was before a review.  Or we can give the option of screwing with the SRS's scheduling, I guess -- who are we to decide how the user uses the app.
+
+* 'Triggers,' which allow for changing kanji/review state in reaction to an in-app occurence.  We'll likely restrict this to in-review occurences and 'scheduling' and 'deck' state things, but we'll see.
+	*RELATED: One of the events I'd like to attach a trigger to is "consecutive flawless practices of a kanji;" I'm not sure atm if the app will identify those, though; let's check and see
+
+* Give the user a way to back up the user DB to a non-local device without using the cloud functionality of the original app.
+	eg. Google drive, email, etc.
+	* ...such as the Android 'Share' button, perhaps?  not sure how to address this for other platforms, but....perhaps we'll let other people add a similar feature for other platforms, if they want.
+	
+* We'll want to way to audit the totality of decks to make sure they include every kanji the user intends to be included
+	* We might:
+		* Compare to the JLPT decks, grade-level decks, etc. and report on any kanji that are missing
+		* Make some kind of snapshot ...although that seems to be what the exported user DBs are for.  
+		* Hmm🤔 We'll think about this.
+	
+* (MAYBE): Add a 'check' button beneath the 'single deck' switch (on the settings sheet) that checks for each kanji's presence in multiple decks and reports on them.  How to address such a presence, however, remains unclear for the time being.🤔 Maybe this should wait until the kanji info page reports on the decks in which that kanji appears.
+	*FOLLOW-UP: We could show a dialog with a list of kanji that appear in multiple decks; each one can be tapped to bring up in its kanji info page, where it can be removed from extraneous decks; we could add a "return" button (or override the back button) to return to that dialog, where kanji that have been removed from all-but-one-deck will have been removed
+
+* (MAYBE): Can we do something with the "Details" screen from the deck's 3-button menu (now called 'Schedule?') It seems like a poorly-defined kludge of "here's some features, I guess."  What exactly someone would DO with that screen, I know not.
+
+* (FOR LATER): per-review mistake counts are being added to the DB but apparenlty aren't used for anything; if we finish adding new featuers and they're still not used, let's remove from the frm the DB
