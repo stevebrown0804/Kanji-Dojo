@@ -1,0 +1,26 @@
+Part 1 - permanent additions to the internal DB:
+	Add the following to either JMDict (if practical and straightforward) or to the internal DB:
+		Place, prefecture, ward, etc. names
+		Train station names, train station names, etc.
+		
+Part 2 - Additions to the vocab. list in the user DB
+	Allow further additions to the user DB
+		Define a UI for adding new vocabulary
+		Decide on a minimal acceptable amt of field population of that data
+		Incorproate those words into the vocab. list
+		
+Part 3 - Custom-sorting the vocabulary list
+	Current state: info screen: 'dictinoary order'; drawing screen: custom mapping + remaining are dictionary order, iiuc
+	Goal state:
+		Overview:
+			* Define a canonical presentation and attached it ot the kanji info screen
+			* The 'draw this kanji' screen can then override that canonical presentation or use it
+		Assembling the list:
+			* Have the complete vocabulary list be assembled, but maintain a record of classifications
+				eg. city name, ward name, prefecture name, train station name, train line name, user-added vocabulary, etc.
+			* Allow the user the mark words (eg. as 'known,' but the actual usage will be up to the user)
+				* Side note: At this point, it seems like bringing "tagging" is in order, so we don't lock the user into "only one way to classify words"; we'll see about that, though
+			* Allow the user to customize the ordering
+				eg.
+					"# slots for places, # slots for [words with a certain tag]; randomize those groupings and randomly present a minimum number of words per grouping"
+		
