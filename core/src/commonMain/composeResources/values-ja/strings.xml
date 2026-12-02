@@ -55,7 +55,7 @@
 
     <string name="moji_dashboard_deck_add_remove">追加・削除</string>
     <string name="moji_dashboard_deck_settings">設定</string>
-    <string name="moji_dashboard_deck_schedule">スケジュール</string>
+    <string name="moji_dashboard_deck_schedule">カスタム練習</string>
 
     <string name="deck_settings_back">戻る</string>
     <string name="deck_settings_deck_name">デッキ：%1$s</string>

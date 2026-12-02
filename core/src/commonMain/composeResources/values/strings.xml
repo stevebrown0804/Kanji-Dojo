@@ -40,7 +40,7 @@
 
     <string name="moji_dashboard_deck_add_remove">Add/Remove</string>
     <string name="moji_dashboard_deck_settings">Settings</string>
-    <string name="moji_dashboard_deck_schedule">Schedule</string>
+    <string name="moji_dashboard_deck_schedule">Custom practice</string>
 
     <string name="deck_settings_back">Back</string>
     <string name="deck_settings_deck_name">Deck: %1$s</string>
