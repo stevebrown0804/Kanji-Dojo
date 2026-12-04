@@ -1,8 +1,5 @@
-Part 1 - permanent additions to the internal DB:
-	Add the following to either JMDict (if practical and straightforward) or to the internal DB:
-		Place, prefecture, ward, etc. names
-		Train station names, train station names, etc.
-		
+Part 1 [COMPLETE, I think]
+	
 Part 2 - Additions to the vocab. list in the user DB
 	Allow further additions to the user DB
 		Define a UI for adding new vocabulary
@@ -10,7 +7,7 @@ Part 2 - Additions to the vocab. list in the user DB
 		Incorproate those words into the vocab. list
 		
 Part 3 - Custom-sorting the vocabulary list
-	Current state: info screen: 'dictinoary order'; drawing screen: custom mapping + remaining are dictionary order, iiuc
+	Current state: info screen: 'dictionary order'; drawing screen: custom mapping + remaining are dictionary order, iiuc
 	Goal state:
 		Overview:
 			* Define a canonical presentation and attached it ot the kanji info screen
