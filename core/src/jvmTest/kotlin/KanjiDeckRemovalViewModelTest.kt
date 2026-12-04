@@ -139,7 +139,12 @@ class KanjiDeckRemovalViewModelTest {
         radicalsSectionData = KanjiRadicalsSectionData(emptyList(), emptyList()),
         displayRadicals = emptyList(),
         deckMembership = MutableStateFlow(KanjiDeckMembership(decks, decks.size)),
-        vocab = EmptyRemovalPagination(),
+        vocabulary = ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiInfoVocabulary(
+            catalogEntries = emptyList(),
+            selectedIds = MutableStateFlow(emptySet()),
+            loadWords = { emptyList() },
+            selectWord = {}
+        ),
         sentences = EmptyRemovalPagination()
     )
 

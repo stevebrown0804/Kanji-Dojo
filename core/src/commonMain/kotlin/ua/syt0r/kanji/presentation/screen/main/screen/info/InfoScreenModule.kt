@@ -12,7 +12,8 @@ val infoScreenModule = module {
             appDataRepository = get(),
             characterClassifier = get(),
             mojiPracticeRepository = get(),
-            analyticsManager = get()
+            analyticsManager = get(),
+            kanjiVocabularySelections = get()
         )
     }
 

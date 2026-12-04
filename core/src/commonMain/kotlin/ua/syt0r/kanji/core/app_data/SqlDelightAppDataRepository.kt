@@ -132,6 +132,47 @@ class SqlDelightAppDataRepository(
             }
     }
 
+    override suspend fun getKanjiVocabularyEntries(kanji: String): List<KanjiVocabularyEntry> =
+        vocabQuery {
+            getKanjiVocabularyHeadwords(kanji).executeAsList()
+                .chunked(VOCABULARY_LOOKUP_BATCH_SIZE)
+                .flatMap { headwords ->
+                    val formsByEntry = getKanjiVocabularyForms(headwords.map { it.entry_id })
+                        .executeAsList()
+                        .groupBy({ it.entry_id }, { it.reading })
+                    val nameIds = headwords.mapNotNull { it.name_entry_id }
+                    val nameCategories = if (nameIds.isEmpty()) {
+                        emptyMap()
+                    } else {
+                        getKanjiVocabularyCategories(nameIds).executeAsList()
+                            .groupBy({ it.entry_id }, { it.miscellaneous_info })
+                    }
+
+                    headwords.map { headword ->
+                        // Miscellaneous tags for the original dictionary describe ordinary words.
+                        val categories = if (headword.name_entry_id == null) {
+                            setOf("kanji-dojo")
+                        } else {
+                            nameCategories[headword.entry_id]?.toSet() ?: setOf("unclass")
+                        }
+                        KanjiVocabularyEntry(
+                            id = headword.entry_id,
+                            displaySpelling = headword.display_spelling,
+                            searchForms = formsByEntry.getValue(headword.entry_id).distinct(),
+                            categories = categories
+                        )
+                    }
+                }
+        }
+
+    override suspend fun getKanjiVocabularyWords(
+        entries: List<KanjiVocabularyEntry>
+    ): List<JapaneseWord> = vocabQuery {
+        entries.mapNotNull { entry ->
+            getWord(id = entry.id, kanaReading = null, kanjiReading = entry.displaySpelling)
+        }
+    }
+
     override suspend fun getWordExamples(moji: String): List<JapaneseWord> {
         val entries = mojiQuery { getVocabExamplesForMoji(moji).executeAsList() }
 
@@ -449,6 +490,8 @@ class SqlDelightAppDataRepository(
     companion object {
 
         private const val DELIMITER = "|||"
+        // Written and kana forms each bind the batch IDs in the same query.
+        private const val VOCABULARY_LOOKUP_BATCH_SIZE = 400
 
         private val readingInfoSetWithLowerPriority = setOf(
             VocabReadingInfo.IrregularKanaUsage,

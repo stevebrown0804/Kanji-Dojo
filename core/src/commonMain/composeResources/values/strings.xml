@@ -127,4 +127,37 @@
     <string name="info_no_data_copy">Copy</string>
     <string name="info_no_data_jisho">Search on Jisho</string>
 
+    <string name="info_kanji_vocab_category_selected">Selected</string>
+    <string name="info_kanji_vocab_category_kanji_dojo">Kanji Dojo</string>
+    <string name="info_kanji_vocab_category_station">Station names</string>
+    <string name="info_kanji_vocab_category_place">Place names</string>
+    <string name="info_kanji_vocab_category_char">Characters</string>
+    <string name="info_kanji_vocab_category_company">Companies</string>
+    <string name="info_kanji_vocab_category_creat">Creatures</string>
+    <string name="info_kanji_vocab_category_dei">Deities</string>
+    <string name="info_kanji_vocab_category_doc">Documents</string>
+    <string name="info_kanji_vocab_category_ev">Events</string>
+    <string name="info_kanji_vocab_category_fem">Female given names</string>
+    <string name="info_kanji_vocab_category_fict">Fiction</string>
+    <string name="info_kanji_vocab_category_given">Given names</string>
+    <string name="info_kanji_vocab_category_group">Groups</string>
+    <string name="info_kanji_vocab_category_leg">Legends</string>
+    <string name="info_kanji_vocab_category_masc">Male given names</string>
+    <string name="info_kanji_vocab_category_myth">Mythology</string>
+    <string name="info_kanji_vocab_category_obj">Objects</string>
+    <string name="info_kanji_vocab_category_organization">Organizations</string>
+    <string name="info_kanji_vocab_category_person">People</string>
+    <string name="info_kanji_vocab_category_product">Products</string>
+    <string name="info_kanji_vocab_category_relig">Religious names</string>
+    <string name="info_kanji_vocab_category_serv">Services</string>
+    <string name="info_kanji_vocab_category_ship">Ships</string>
+    <string name="info_kanji_vocab_category_surname">Surnames</string>
+    <string name="info_kanji_vocab_category_unclass">Unclassified</string>
+    <string name="info_kanji_vocab_category_work">Works</string>
+    <string name="info_kanji_vocab_search">Search vocabulary</string>
+    <string name="info_kanji_vocab_categories">Categories</string>
+    <string name="info_kanji_vocab_category_count">%1$s (%2$d)</string>
+    <string name="info_kanji_vocab_categories_done">Done</string>
+    <string name="info_kanji_vocab_select">Select</string>
+    <string name="info_kanji_vocab_selection_failed">Could not select this word.</string>
 </resources>

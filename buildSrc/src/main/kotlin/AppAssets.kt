@@ -9,8 +9,9 @@ data class AssetLocation(
 
 object AppAssets {
 
-    const val AppDataDatabaseVersion = 15
-    const val AppDataAssetFileName = "kanji-dojo-data-base-v$AppDataDatabaseVersion.sql"
+    const val AppDataDatabaseVersion = 17
+    const val AppDataAssetFilePrefix = "kanji-dojo-data-base-v"
+    const val AppDataAssetFileName = "$AppDataAssetFilePrefix$AppDataDatabaseVersion.sql"
 
     val kanaVoiceOpus = Asset(
         fileName = "ja-JP-Neural2-B.opus",
@@ -26,7 +27,7 @@ object AppAssets {
         expectedAssets = listOf(
             Asset(
                 fileName = AppDataAssetFileName,
-                url = "https://github.com/syt0r/Kanji-Dojo-Data/releases/download/v15.0/kanji-dojo-data-base-v15.sql"
+                url = null
             )
         )
     )

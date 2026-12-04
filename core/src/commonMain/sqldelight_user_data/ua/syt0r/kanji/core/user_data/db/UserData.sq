@@ -1,4 +1,4 @@
-PRAGMA user_version = 18;
+PRAGMA user_version = 19;
 
 getLastInsertRowId:
 SELECT last_insert_rowid();
@@ -234,6 +234,21 @@ getVocabDecksWithEntryLike:
 SELECT DISTINCT deck_id
 FROM vocab_deck_entry
 WHERE kanji_reading = ? AND kana_reading = ?;
+
+
+------- KANJI INFO VOCABULARY -------
+
+CREATE TABLE IF NOT EXISTS kanji_vocabulary_selection (
+    kanji TEXT NOT NULL,
+    entry_id INTEGER NOT NULL,
+    PRIMARY KEY (kanji, entry_id)
+);
+
+getKanjiVocabularySelections:
+SELECT entry_id FROM kanji_vocabulary_selection WHERE kanji = :kanji;
+
+insertKanjiVocabularySelection:
+INSERT OR IGNORE INTO kanji_vocabulary_selection (kanji, entry_id) VALUES (:kanji, :entryId);
 
 
 ------- FSRS -------

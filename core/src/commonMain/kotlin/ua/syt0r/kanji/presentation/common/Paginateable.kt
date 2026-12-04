@@ -7,6 +7,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,12 +88,13 @@ fun PaginationLoadLaunchedEffect(
     prefetchDistance: Int = 50,
     paginateableToExpandedStateList: List<Pair<Paginateable<*>, State<Boolean>>>
 ) {
+    val currentPaginateables by rememberUpdatedState(paginateableToExpandedStateList)
 
     PaginationLoadLaunchedEffect(
         listState = listState,
         prefetchDistance = prefetchDistance,
         loadMore = {
-            val loadMoreTargetData = paginateableToExpandedStateList
+            val loadMoreTargetData = currentPaginateables
                 .find { (paginateable, isExpandedState) ->
                     isExpandedState.value && paginateable.canLoadMore.value
                 }

@@ -37,7 +37,8 @@ fun JapaneseWordUI(
     onClick: (() -> Unit)? = null,
     addWordToVocabDeckClick: (() -> Unit)? = null,
     headline: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null
 ) {
 
     val trailingContent: @Composable (() -> Unit)?
@@ -60,7 +61,8 @@ fun JapaneseWordUI(
         leadingContent = { Text((index + 1).toString()) },
         headlineContent = headline,
         trailingContent = trailingContent,
-        onClick = onClick
+        onClick = onClick,
+        onLongClick = onLongClick
     )
 
 }
@@ -88,11 +90,15 @@ fun JapaneseWordUI(
 fun FuriganaWordHeadline(
     reading: VocabReading,
     glossary: String,
-    onFuriganaClick: ((String) -> Unit)? = null
+    onFuriganaClick: ((String) -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     val furigana = formattedVocabDefinition(reading, glossary)
-    if (onFuriganaClick != null) ClickableFuriganaText(furigana, onFuriganaClick)
-    else FuriganaText(furigana)
+    if (onFuriganaClick != null) {
+        ClickableFuriganaText(furigana, onFuriganaClick, onLongClick = onLongClick)
+    } else {
+        FuriganaText(furigana)
+    }
 }
 
 

@@ -1,6 +1,8 @@
 package ua.syt0r.kanji.presentation.common
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +30,7 @@ object AppListItemDefaults {
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun AppListItem(
     headlineContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -37,8 +40,15 @@ fun AppListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     paddingValues: PaddingValues = AppListItemDefaults.ExtraPaddings,
-    colors: ListItemColors = ListItemDefaults.colors()
+    colors: ListItemColors = ListItemDefaults.colors(),
+    onLongClick: (() -> Unit)? = null
 ) {
+
+    val interaction = if (onLongClick == null) {
+        Modifier.clickable(onClick)
+    } else {
+        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+    }
 
     ListItem(
         headlineContent = headlineContent,
@@ -46,7 +56,7 @@ fun AppListItem(
             .background(MaterialTheme.colorScheme.surface)
             .padding(paddingValues)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClick),
+            .then(interaction),
         overlineContent = overlineContent,
         supportingContent = supportingContent,
         leadingContent = leadingContent,

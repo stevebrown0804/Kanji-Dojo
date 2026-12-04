@@ -1,7 +1,11 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.configurationcache.extensions.capitalized
 import java.io.File
@@ -9,6 +13,21 @@ import java.io.File
 
 fun Project.registerPrepareAppAssetTasks() {
     PrepareAssetsTask.SourceSet.values().forEach { registerAppAssetTask(it) }
+    tasks.configureEach {
+        if (name.startsWith("copy") && name.endsWith("ComposeResourcesToAndroidAssets")) {
+            inputs.property("kanjiDojoDictionaryAsset", AppAssets.AppDataAssetFileName)
+            doLast {
+                // Compose copies assets without removing files left over from previous versions.
+                outputs.files.asFileTree.matching {
+                    include("**/files/${AppAssets.AppDataAssetFilePrefix}*.sql")
+                }.forEach { asset ->
+                    if (asset.name != AppAssets.AppDataAssetFileName) {
+                        check(asset.delete()) { "Could not remove outdated dictionary asset $asset" }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun Project.registerAppAssetTask(sourceSet: PrepareAssetsTask.SourceSet) {
@@ -24,6 +43,18 @@ private fun Project.registerAppAssetTask(sourceSet: PrepareAssetsTask.SourceSet)
         {
             this.sourceSet = sourceSet
             this.assetsPath = assetsDir.path
+            if (sourceSet == PrepareAssetsTask.SourceSet.Common) {
+                val databasePath = "Kanji-Dojo-Data-with-JMnedict/${AppAssets.AppDataAssetFileName}"
+                val siblingDatabase = rootProject.file("../$databasePath")
+                val defaultDatabase = if (siblingDatabase.isFile) {
+                    siblingDatabase
+                } else {
+                    rootProject.file("../../$databasePath")
+                }
+                generatedDatabaseFile = rootProject.providers.gradleProperty("kanjiDojoDatabaseFile")
+                    .map { rootProject.file(it) }
+                    .getOrElse(defaultDatabase)
+            }
         }
     )
 
@@ -64,6 +95,11 @@ open class PrepareAssetsTask : DefaultTask() {
     @Input
     lateinit var assetsPath: String
 
+    @get:Optional
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    var generatedDatabaseFile: File? = null
+
     @get:OutputDirectory
     val output
         get() = assetsPath
@@ -76,6 +112,14 @@ open class PrepareAssetsTask : DefaultTask() {
 
     private fun handleAssets(assetLocation: AssetLocation) {
         val assetsDir = File(assetsPath)
+        val databaseSource = generatedDatabaseFile
+        if (databaseSource != null && !databaseSource.isFile) {
+            error(
+                "Generated Kanji Dojo dictionary file is missing at ${databaseSource.absolutePath}. " +
+                    "The kanjiDojoDatabaseFile Gradle property can point to ${AppAssets.AppDataAssetFileName}."
+            )
+        }
+
         if (!assetsDir.exists()) assetsDir.mkdirs()
 
         val expectedFileNames = assetLocation.expectedAssets.map { it.fileName }.toSet()
@@ -87,6 +131,13 @@ open class PrepareAssetsTask : DefaultTask() {
             println("Found ${unexpectedFiles.size} unknown assets [$unexpectedFileNames], removing...")
 
             unexpectedFiles.forEach { it.delete() }
+        }
+
+        if (databaseSource != null) {
+            val databaseAsset = File(assetsDir, AppAssets.AppDataAssetFileName)
+            if (databaseSource.canonicalFile != databaseAsset.canonicalFile) {
+                databaseSource.copyTo(databaseAsset, overwrite = true)
+            }
         }
 
         assetLocation.expectedAssets.forEach { (fileName, url) ->

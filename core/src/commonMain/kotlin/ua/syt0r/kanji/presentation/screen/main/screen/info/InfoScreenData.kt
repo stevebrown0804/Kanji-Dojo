@@ -45,7 +45,6 @@ sealed interface MojiInfoData {
     val character: String
     val strokes: List<Path>
 
-    val vocab: Paginateable<JapaneseWord>
     val sentences: Paginateable<Sentence>
 
     data class Kana(
@@ -53,7 +52,7 @@ sealed interface MojiInfoData {
         override val strokes: List<Path>,
         val kanaSystem: CharacterClassification.Kana,
         val reading: KanaReading,
-        override val vocab: Paginateable<JapaneseWord>,
+        val vocab: Paginateable<JapaneseWord>,
         override val sentences: Paginateable<Sentence>
     ) : MojiInfoData
 
@@ -69,7 +68,7 @@ sealed interface MojiInfoData {
         val radicalsSectionData: KanjiRadicalsSectionData,
         val displayRadicals: List<String>,
         val deckMembership: StateFlow<KanjiDeckMembership>,
-        override val vocab: Paginateable<JapaneseWord>,
+        val vocabulary: KanjiInfoVocabulary,
         override val sentences: Paginateable<Sentence>
     ) : MojiInfoData
 

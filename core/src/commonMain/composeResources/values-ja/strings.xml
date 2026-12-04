@@ -118,4 +118,37 @@
     <string name="migration_dialog_migrating_vocab_cards">単語カードを更新中...</string>
     <string name="migration_dialog_saving_changes">変更を適用中...</string>
 
+    <string name="info_kanji_vocab_category_selected">選択済み</string>
+    <string name="info_kanji_vocab_category_kanji_dojo">Kanji Dojo</string>
+    <string name="info_kanji_vocab_category_station">駅名</string>
+    <string name="info_kanji_vocab_category_place">地名</string>
+    <string name="info_kanji_vocab_category_char">登場人物</string>
+    <string name="info_kanji_vocab_category_company">会社名</string>
+    <string name="info_kanji_vocab_category_creat">生き物</string>
+    <string name="info_kanji_vocab_category_dei">神名</string>
+    <string name="info_kanji_vocab_category_doc">文書名</string>
+    <string name="info_kanji_vocab_category_ev">行事名</string>
+    <string name="info_kanji_vocab_category_fem">女性の名</string>
+    <string name="info_kanji_vocab_category_fict">架空の名前</string>
+    <string name="info_kanji_vocab_category_given">名</string>
+    <string name="info_kanji_vocab_category_group">グループ名</string>
+    <string name="info_kanji_vocab_category_leg">伝説</string>
+    <string name="info_kanji_vocab_category_masc">男性の名</string>
+    <string name="info_kanji_vocab_category_myth">神話</string>
+    <string name="info_kanji_vocab_category_obj">物品名</string>
+    <string name="info_kanji_vocab_category_organization">組織名</string>
+    <string name="info_kanji_vocab_category_person">人名</string>
+    <string name="info_kanji_vocab_category_product">商品名</string>
+    <string name="info_kanji_vocab_category_relig">宗教名</string>
+    <string name="info_kanji_vocab_category_serv">サービス名</string>
+    <string name="info_kanji_vocab_category_ship">船名</string>
+    <string name="info_kanji_vocab_category_surname">姓</string>
+    <string name="info_kanji_vocab_category_unclass">分類なし</string>
+    <string name="info_kanji_vocab_category_work">作品名</string>
+    <string name="info_kanji_vocab_search">語彙を検索</string>
+    <string name="info_kanji_vocab_categories">カテゴリー</string>
+    <string name="info_kanji_vocab_category_count">%1$s (%2$d)</string>
+    <string name="info_kanji_vocab_categories_done">完了</string>
+    <string name="info_kanji_vocab_select">選択</string>
+    <string name="info_kanji_vocab_selection_failed">この単語を選択できませんでした。</string>
 </resources>

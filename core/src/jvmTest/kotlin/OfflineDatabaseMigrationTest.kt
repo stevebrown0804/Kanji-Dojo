@@ -1,10 +1,12 @@
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import ua.syt0r.kanji.core.user_data.SqlDelightKanjiVocabularySelections
 import ua.syt0r.kanji.core.user_data.database.KanjiDeckTransferMode
 import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingRepository
 import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingSettings
@@ -68,6 +70,7 @@ class OfflineDatabaseMigrationTest {
         val database = UserDataDatabase(driver)
         insertStudyRecords(driver)
         val before = studyRecords(database)
+        driver.execute(null, "DROP TABLE kanji_vocabulary_selection", 0)
         driver.execute(null, "DROP TABLE kanji_flawless_reviews", 0)
         removeFixedReviewSchema(driver)
         driver.execute(null, "DROP TABLE letter_deck_scheduling", 0)
@@ -90,6 +93,7 @@ class OfflineDatabaseMigrationTest {
         )
         assertTrue(MojiDeckSchedulingRepository(manager).getFixedCards(1).isEmpty())
         assertEquals(0L, MojiDeckSchedulingRepository(manager).getConsecutiveFlawlessReviews("X"))
+        assertTrue(SqlDelightKanjiVocabularySelections(manager).observe("山").first().isEmpty())
     }
 
     @Test
@@ -201,6 +205,30 @@ class OfflineDatabaseMigrationTest {
         assertEquals(UserDataDatabase.Schema.version, databaseVersion(driver))
         assertTrue(schedules.getFixedCards(1).isEmpty())
         assertEquals(MojiDeckSchedulingSettings(MojiDeckSchedulingType.Fixed, 8), schedules.getSettings(1))
+    }
+
+    @Test
+    fun version18MigrationAddsPerKanjiSelectionsAndPreservesStudyData() = withDatabase { manager, driver ->
+        val database = UserDataDatabase(driver)
+        insertStudyRecords(driver)
+        val before = studyRecords(database)
+        driver.execute(null, "DROP TABLE kanji_vocabulary_selection", 0)
+        driver.execute(null, "PRAGMA user_version = 18", 0)
+
+        UserDataDatabase.Schema.migrate(driver, 18, UserDataDatabase.Schema.version).value
+
+        assertEquals(before, studyRecords(database))
+        assertEquals(UserDataDatabase.Schema.version, databaseVersion(driver))
+        val selections = SqlDelightKanjiVocabularySelections(manager)
+        selections.select("山", 123)
+        selections.select("山", 123)
+        selections.select("山", 10_007_567)
+        selections.select("手", 123)
+
+        val reopened = SqlDelightKanjiVocabularySelections(manager)
+        assertEquals(setOf(123L, 10_007_567L), reopened.observe("山").first())
+        assertEquals(setOf(123L), reopened.observe("手").first())
+        assertTrue(reopened.observe("線").first().isEmpty())
     }
 
     private fun removeFixedReviewSchema(driver: JdbcSqliteDriver) {

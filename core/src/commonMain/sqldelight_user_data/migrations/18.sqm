@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS kanji_vocabulary_selection (
+    kanji TEXT NOT NULL,
+    entry_id INTEGER NOT NULL,
+    PRIMARY KEY (kanji, entry_id)
+);
+
+PRAGMA user_version = 19;

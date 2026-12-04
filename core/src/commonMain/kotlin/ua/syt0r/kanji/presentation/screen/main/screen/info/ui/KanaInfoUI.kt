@@ -32,6 +32,7 @@ fun KanaInfoUI(
 ) {
     MojiInfoLayout(
         mojiData = data,
+        vocabulary = data.vocab,
         listState = listState,
         listSpacerState = listSpacerState,
         headingContent = { item { KanaInfoHeading(data) } },

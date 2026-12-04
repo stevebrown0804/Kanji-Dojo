@@ -16,6 +16,7 @@ import ua.syt0r.kanji.core.japanese.CharacterClassification
 import ua.syt0r.kanji.core.japanese.CharacterClassifier
 import ua.syt0r.kanji.core.japanese.getKanaInfo
 import ua.syt0r.kanji.core.japanese.isKana
+import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
 import ua.syt0r.kanji.core.user_data.database.MojiPracticeRepository
 import ua.syt0r.kanji.presentation.common.Paginateable
 import ua.syt0r.kanji.presentation.common.paginateable
@@ -26,13 +27,15 @@ import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenContract
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenContract.ScreenState
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenData
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckMembership
+import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiInfoVocabulary
 import ua.syt0r.kanji.presentation.screen.main.screen.info.MojiInfoData
 
 class InfoLoadMojiStateUseCase(
     private val appDataRepository: AppDataRepository,
     private val characterClassifier: CharacterClassifier,
     private val mojiPracticeRepository: MojiPracticeRepository,
-    private val analyticsManager: AnalyticsManager
+    private val analyticsManager: AnalyticsManager,
+    private val kanjiVocabularySelections: KanjiVocabularySelections
 ) : InfoScreenContract.LoadMojiStateUseCase {
 
     companion object {
@@ -126,7 +129,12 @@ class InfoLoadMojiStateUseCase(
                 }
                 .flowOn(Dispatchers.IO)
                 .stateIn(coroutineScope),
-            vocab = getPaginateableVocab(character, coroutineScope),
+            vocabulary = KanjiInfoVocabulary(
+                catalogEntries = appDataRepository.getKanjiVocabularyEntries(character),
+                selectedIds = kanjiVocabularySelections.observe(character),
+                loadWords = appDataRepository::getKanjiVocabularyWords,
+                selectWord = { kanjiVocabularySelections.select(character, it) }
+            ),
             sentences = getPaginateableSentences(character, coroutineScope)
         )
     }

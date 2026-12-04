@@ -299,13 +299,7 @@ private fun <T> LazyListScope.paginateableContent(
     itemsIndexed(paginateable.list) { index, listItem -> item(index, listItem) }
 
     if (paginateable.canLoadMore) {
-        item {
-            CircularProgressIndicator(
-                modifier = Modifier.fillMaxWidth()
-                    .padding(vertical = 16.dp)
-                    .wrapContentSize()
-            )
-        }
+        item { InfoPaginationProgressIndicator() }
     }
 }
 
@@ -341,32 +335,46 @@ private fun ExpandableSectionHeader(
 
 fun LazyListScope.infoScreenExpandableVocabSection(
     expanded: MutableState<Boolean>,
-    paginateable: PaginateableState<JapaneseWord>,
+    paginateable: PaginateableState<JapaneseWord>?,
     onWordClick: (JapaneseWord) -> Unit,
     addWordToVocabDeckClick: (JapaneseWord) -> Unit,
-    onFuriganaClick: (String) -> Unit
+    onFuriganaClick: (String) -> Unit,
+    initialCount: Int = 0,
+    controls: (@Composable () -> Unit)? = null,
+    onWordLongClick: ((JapaneseWord) -> Unit)? = null
 ) {
 
     infoScreenExpandableSection(
         headerText = "Vocabulary",
-        headerCount = paginateable.total,
+        headerCount = paginateable?.total ?: initialCount,
         expanded = expanded,
         expandedContent = {
+            controls?.let { item { it() } }
+            if (paginateable == null) {
+                item { InfoPaginationProgressIndicator() }
+                return@infoScreenExpandableSection
+            }
+
             paginateableContent(
                 paginateable = paginateable,
                 item = { index, word ->
+                    val onLongClick = onWordLongClick?.let { callback -> { callback(word) } }
                     JapaneseWordUI(
                         index = index,
                         headline = {
-                            SelectionContainer {
+                            val headline = @Composable {
                                 FuriganaWordHeadline(
                                     reading = word.reading,
                                     glossary = word.combinedGlossary(),
-                                    onFuriganaClick = onFuriganaClick
+                                    onFuriganaClick = onFuriganaClick,
+                                    onLongClick = onLongClick
                                 )
                             }
+                            if (onLongClick == null) SelectionContainer(content = headline)
+                            else headline()
                         },
                         onClick = { onWordClick(word) },
+                        onLongClick = onLongClick,
                         addWordToVocabDeckClick = { addWordToVocabDeckClick(word) }
                     )
                 }
@@ -374,6 +382,15 @@ fun LazyListScope.infoScreenExpandableVocabSection(
         }
     )
 
+}
+
+@Composable
+private fun InfoPaginationProgressIndicator() {
+    CircularProgressIndicator(
+        modifier = Modifier.fillMaxWidth()
+            .padding(vertical = 16.dp)
+            .wrapContentSize()
+    )
 }
 
 fun LazyListScope.infoScreenExpandableSentenceSection(

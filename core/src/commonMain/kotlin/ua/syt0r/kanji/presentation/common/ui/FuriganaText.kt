@@ -1,6 +1,8 @@
 package ua.syt0r.kanji.presentation.common.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,7 +59,8 @@ fun ClickableFuriganaText(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    annotationTextStyle: TextStyle = MaterialTheme.typography.bodySmall
+    annotationTextStyle: TextStyle = MaterialTheme.typography.bodySmall,
+    onLongClick: (() -> Unit)? = null
 ) {
 
     val coloredTextStyle = textStyle.copy(color)
@@ -75,7 +78,8 @@ fun ClickableFuriganaText(
                     annotation = annotation,
                     contentTextStyle = coloredTextStyle,
                     annotationTextStyle = coloredAnnotationStyle,
-                    onCLick = onClick
+                    onClick = onClick,
+                    onLongClick = onLongClick
                 )
             }
         ),
@@ -185,15 +189,22 @@ private fun DefaultInlineFurigana(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun ClickableInlineFurigana(
     text: String,
     annotation: String,
     contentTextStyle: TextStyle,
     annotationTextStyle: TextStyle,
-    onCLick: (text: String) -> Unit
+    onClick: (text: String) -> Unit,
+    onLongClick: (() -> Unit)?
 ) {
+    val interaction = if (onLongClick == null) {
+        Modifier.clickable { onClick(text) }
+    } else {
+        Modifier.combinedClickable(onClick = { onClick(text) }, onLongClick = onLongClick)
+    }
     Column(
-        modifier = Modifier.fillMaxSize().clickable { onCLick(text) },
+        modifier = Modifier.fillMaxSize().then(interaction),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(

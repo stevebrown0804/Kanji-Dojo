@@ -16,10 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.compose.resources.stringResource
 import ua.syt0r.kanji.Res
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
@@ -34,9 +37,11 @@ import ua.syt0r.kanji.info_kanji_decks_remove_last_deck_message
 import ua.syt0r.kanji.info_kanji_decks_remove_proceed
 import ua.syt0r.kanji.presentation.common.AppListItem
 import ua.syt0r.kanji.presentation.common.ExtraListSpacerState
+import ua.syt0r.kanji.presentation.common.Paginateable
 import ua.syt0r.kanji.presentation.common.resources.string.resolveString
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckRemovalPrompt
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckTransferDialog
+import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiInfoVocabulary
 import ua.syt0r.kanji.presentation.screen.main.screen.info.MojiInfoData
 import ua.syt0r.kanji.presentation.screen.main.screen.info.infoScreenExpandableSentenceSection
 import ua.syt0r.kanji.presentation.screen.main.screen.info.infoScreenExpandableVocabSection
@@ -62,9 +67,34 @@ fun KanjiInfoUI(
     onDismissDeckTransfer: () -> Unit = {}
 ) {
     val radicalsExpanded = rememberSaveable { mutableStateOf(true) }
+    var vocabularyQuery by rememberSaveable(data.character) { mutableStateOf("") }
+    var checkedCategories by rememberSaveable(data.character) { mutableStateOf(emptyList<String>()) }
+    var showCategories by rememberSaveable(data.character) { mutableStateOf(false) }
+    var wordToSelect by rememberSaveable(data.character) { mutableStateOf<Long?>(null) }
+    var wordToSelectName by rememberSaveable(data.character) { mutableStateOf("") }
+    val selectedIds by data.vocabulary.selectedIds.collectAsState(initial = emptySet())
+    val searchText = vocabularyQuery.trim()
+    val activeCategories = if (searchText.isEmpty()) checkedCategories.toSet() else emptySet()
+    val selectedIdsForFilter = if (KanjiInfoVocabulary.SelectedCategory in activeCategories) {
+        selectedIds
+    } else {
+        emptySet()
+    }
+    val vocabulary by produceState<Paginateable<JapaneseWord>?>(
+        null, data.vocabulary, searchText, activeCategories, selectedIdsForFilter
+    ) {
+        value = data.vocabulary.paginate(
+            scope = this,
+            query = searchText,
+            checkedCategories = activeCategories,
+            selectedIds = selectedIdsForFilter
+        )
+        awaitCancellation()
+    }
 
     MojiInfoLayout(
         mojiData = data,
+        vocabulary = vocabulary,
         listState = listState,
         listSpacerState = listSpacerState,
         headingContent = {
@@ -97,7 +127,19 @@ fun KanjiInfoUI(
                 paginateable = examples.vocab,
                 onWordClick = onWordClick,
                 onFuriganaClick = onFuriganaClick,
-                addWordToVocabDeckClick = examples.addWordToDeck
+                addWordToVocabDeckClick = examples.addWordToDeck,
+                initialCount = data.vocabulary.total,
+                controls = {
+                    KanjiVocabularyControls(
+                        query = vocabularyQuery,
+                        onQueryChange = { vocabularyQuery = it },
+                        onCategoriesClick = { showCategories = true }
+                    )
+                },
+                onWordLongClick = { word ->
+                    wordToSelect = word.id
+                    wordToSelectName = word.reading.kanjiReading ?: word.reading.kanaReading
+                }
             )
             infoScreenExpandableSentenceSection(
                 expanded = examples.sentencesExpanded,
@@ -106,6 +148,30 @@ fun KanjiInfoUI(
             )
         }
     )
+
+    if (showCategories) {
+        KanjiVocabularyCategoriesDialog(
+            vocabulary = data.vocabulary,
+            selectedIds = selectedIds,
+            checkedCategories = checkedCategories,
+            onToggle = { category ->
+                checkedCategories = if (category in checkedCategories) {
+                    checkedCategories - category
+                } else {
+                    checkedCategories + category
+                }
+            },
+            onDismiss = { showCategories = false }
+        )
+    }
+
+    wordToSelect?.let { id ->
+        KanjiVocabularySelectionDialog(
+            name = wordToSelectName,
+            onSelect = { data.vocabulary.selectWord(id) },
+            onDismiss = { wordToSelect = null }
+        )
+    }
 
     deckRemovalPrompt?.let { prompt ->
         KanjiDeckRemovalDialog(
