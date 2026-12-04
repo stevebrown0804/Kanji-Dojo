@@ -6,6 +6,10 @@ CREATE TABLE jmnedict_entry (
     entry_id INTEGER PRIMARY KEY
 );
 
+CREATE TABLE additional_station_entry (
+    entry_id INTEGER PRIMARY KEY
+);
+
 CREATE TABLE vocab_kanji_element (
     element_id INTEGER PRIMARY KEY AUTOINCREMENT,
     entry_id INTEGER NOT NULL,
@@ -270,10 +274,12 @@ WITH matching_spellings AS (
     WHERE instr(reading, :kanji) > 0
     GROUP BY entry_id
 )
-SELECT spelling.entry_id, spelling.reading AS display_spelling, name.entry_id AS name_entry_id
+SELECT spelling.entry_id, spelling.reading AS display_spelling,
+       name.entry_id AS name_entry_id, station.entry_id AS station_entry_id
 FROM matching_spellings
 JOIN vocab_kanji_element AS spelling ON spelling.element_id = matching_spellings.first_element_id
 LEFT JOIN jmnedict_entry AS name ON name.entry_id = spelling.entry_id
+LEFT JOIN additional_station_entry AS station ON station.entry_id = spelling.entry_id
 ORDER BY spelling.priority IS NULL, spelling.priority, spelling.entry_id;
 
 getKanjiVocabularyForms:

@@ -140,7 +140,7 @@ class SqlDelightAppDataRepository(
                     val formsByEntry = getKanjiVocabularyForms(headwords.map { it.entry_id })
                         .executeAsList()
                         .groupBy({ it.entry_id }, { it.reading })
-                    val nameIds = headwords.mapNotNull { it.name_entry_id }
+                    val nameIds = headwords.mapNotNull { it.name_entry_id ?: it.station_entry_id }
                     val nameCategories = if (nameIds.isEmpty()) {
                         emptyMap()
                     } else {
@@ -150,7 +150,7 @@ class SqlDelightAppDataRepository(
 
                     headwords.map { headword ->
                         // Miscellaneous tags for the original dictionary describe ordinary words.
-                        val categories = if (headword.name_entry_id == null) {
+                        val categories = if (headword.name_entry_id == null && headword.station_entry_id == null) {
                             setOf("kanji-dojo")
                         } else {
                             nameCategories[headword.entry_id]?.toSet() ?: setOf("unclass")

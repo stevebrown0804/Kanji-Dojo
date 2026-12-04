@@ -50,7 +50,7 @@ based on [Kanji-Dojo-Data](https://github.com/syt0r/Kanji-Dojo-Data).
 ## Technical details
 Used Libraries: `Compose Multiplatform`, `Kotlin Coroutines`, `Koin`, `SqlDelight`
 
-The build looks for `kanji-dojo-data-base-v17.sql` in the sibling
+The build looks for `kanji-dojo-data-base-v18.sql` in the sibling
 `Kanji-Dojo-Data-with-JMnedict` checkout. The Gradle property
 `kanjiDojoDatabaseFile` can specify a different location for the generated file.
 
