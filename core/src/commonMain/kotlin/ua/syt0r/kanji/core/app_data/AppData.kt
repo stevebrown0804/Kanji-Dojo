@@ -76,6 +76,7 @@ interface AppDataRepository {
     suspend fun getKanaWordsWithTextCount(text: String): Int
     suspend fun getKanaWords(char: String, limit: Int, offset: Int): List<JapaneseWord>
     suspend fun getDetailedWord(id: Long): DetailedJapaneseWord?
+    suspend fun getVocabularyCategories(id: Long): Set<String>
 
     suspend fun getImportDeckWordsCount(classification: String): Int
     suspend fun getImportDeckWords(classification: String): List<ImportDeckWord>

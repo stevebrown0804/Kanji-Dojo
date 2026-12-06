@@ -179,6 +179,31 @@ class SearchVocabularyCategoryTest {
         }
     }
 
+    @Test
+    fun dictionaryCategoriesUseTheEntrySourceAndDistinctTagsAcrossSenses() = runBlocking {
+        JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+            AppDataDatabase.Schema.create(driver)
+            driver.execute(null, "INSERT INTO vocab_entry VALUES (1), (2), (3), (4)", 0)
+            driver.execute(null, "INSERT INTO jmnedict_entry VALUES (2), (3)", 0)
+            driver.execute(null, "INSERT INTO additional_station_entry VALUES (4)", 0)
+            driver.execute(null, "INSERT INTO vocab_sense VALUES (1, 1), (2, 2), (3, 2), (4, 3), (5, 4)", 0)
+            driver.execute(
+                null,
+                """
+                INSERT INTO vocab_sense_miscellaneous VALUES
+                    (1, 'abbr'), (2, 'place'), (2, 'person'), (3, 'place'), (3, 'surname'), (5, 'station')
+                """.trimIndent(),
+                0
+            )
+
+            val repository = SqlDelightAppDataRepository(CompletableDeferred(AppDataDatabase(driver)))
+            assertEquals(setOf("kanji-dojo"), repository.getVocabularyCategories(1L))
+            assertEquals(setOf("place", "person", "surname"), repository.getVocabularyCategories(2L))
+            assertEquals(setOf("unclass"), repository.getVocabularyCategories(3L))
+            assertEquals(setOf("station"), repository.getVocabularyCategories(4L))
+        }
+    }
+
     private suspend fun SearchViewModel.awaitResult(query: String, categories: Set<String>): ScreenState =
         withTimeout(5_000) {
             var current = state.value

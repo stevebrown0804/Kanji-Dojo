@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,28 +31,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.ktor.http.URLProtocol
 import io.ktor.http.appendPathSegments
 import io.ktor.http.buildUrl
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import ua.syt0r.kanji.Res
 import ua.syt0r.kanji.baseline_open_in_new_24
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.core.app_data.data.VocabReading
 import ua.syt0r.kanji.core.app_data.data.formattedKanaReading
+import ua.syt0r.kanji.info_vocab_category_header
+import ua.syt0r.kanji.info_vocab_category_inline
 import ua.syt0r.kanji.presentation.common.AppListItem
 import ua.syt0r.kanji.presentation.common.ExtraListSpacerState
 import ua.syt0r.kanji.presentation.common.ExtraSpacer
 import ua.syt0r.kanji.presentation.common.PaginationLoadLaunchedEffect
 import ua.syt0r.kanji.presentation.common.collectAsState
+import ua.syt0r.kanji.presentation.common.theme.Dimens
 import ua.syt0r.kanji.presentation.common.theme.neutralTextButtonColors
 import ua.syt0r.kanji.presentation.common.trackList
 import ua.syt0r.kanji.presentation.common.ui.FuriganaText
 import ua.syt0r.kanji.presentation.common.ui.LocalOrientation
 import ua.syt0r.kanji.presentation.common.ui.Orientation
 import ua.syt0r.kanji.presentation.common.ui.kanji.HighlightedMoji
+import ua.syt0r.kanji.presentation.common.ui.orderedVocabularyCategories
+import ua.syt0r.kanji.presentation.common.ui.vocabularyCategoryLabel
 import ua.syt0r.kanji.presentation.dialog.SaveWordDialog
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenContract
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenPaddedListIndex
@@ -71,6 +80,7 @@ fun VocabInfoUI(
     val mojiExpanded = rememberSaveable { mutableStateOf(true) }
     val sentencesExpanded = rememberSaveable { mutableStateOf(true) }
     val sentences = vocabData.sentences.collectAsState()
+    val categories by vocabData.categories.collectAsState()
 
     PaginationLoadLaunchedEffect(
         listState = listState,
@@ -88,6 +98,7 @@ fun VocabInfoUI(
             ) {
 
                 item { VocabReadingSection(vocabData.word) }
+                item { VocabCategorySection(categories) }
 
                 expandableSenseSection(
                     senseList = vocabData.senseList,
@@ -125,6 +136,7 @@ fun VocabInfoUI(
                         .fillMaxHeight()
                 ) {
                     item { VocabReadingSection(vocabData.word) }
+                    item { VocabCategorySection(categories) }
 
                     expandableSenseSection(
                         senseList = vocabData.senseList,
@@ -161,6 +173,37 @@ fun VocabInfoUI(
         }
     }
 
+}
+
+@Composable
+private fun VocabCategorySection(categories: Set<String>) {
+    val orderedCategories = orderedVocabularyCategories(categories)
+    val singleCategory = orderedCategories.singleOrNull()
+    AppListItem(
+        headlineContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpacingSmall)) {
+                Text(
+                    text = if (singleCategory == null) {
+                        stringResource(Res.string.info_vocab_category_header)
+                    } else {
+                        stringResource(
+                            Res.string.info_vocab_category_inline,
+                            vocabularyCategoryLabel(singleCategory)
+                        )
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
+                )
+                if (singleCategory == null) {
+                    Column(modifier = Modifier.padding(start = Dimens.SpacingMid)) {
+                        orderedCategories.forEach { category ->
+                            Text(vocabularyCategoryLabel(category), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

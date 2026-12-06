@@ -366,6 +366,11 @@ FROM vocab_sense
 JOIN vocab_sense_miscellaneous AS miscellaneous ON miscellaneous.sense_id = vocab_sense.id
 WHERE vocab_sense.entry_id IN :entryIds;
 
+getImportedNameEntryId:
+SELECT entry_id FROM jmnedict_entry WHERE entry_id = :entryId
+UNION
+SELECT entry_id FROM additional_station_entry WHERE entry_id = :entryId;
+
 findVocabElementsByIdOrReading:
 WITH
     kanji AS (SELECT entry_id, element_id, reading, 0 AS isKana

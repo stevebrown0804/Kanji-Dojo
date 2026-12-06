@@ -21,6 +21,7 @@ val infoScreenModule = module {
     factory<InfoScreenContract.LoadVocabStateUseCase> {
         InfoLoadVocabStateUseCase(
             appDataRepository = get(),
+            kanjiVocabularySelections = get(),
             userVocabulary = get()
         )
     }

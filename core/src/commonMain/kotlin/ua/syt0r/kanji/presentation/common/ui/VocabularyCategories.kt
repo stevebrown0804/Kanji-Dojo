@@ -91,6 +91,13 @@ private val alwaysVisibleCategories = setOf(
     SelectedVocabularyCategory, "kanji-dojo", "station", "place"
 )
 
+internal fun orderedVocabularyCategories(categories: Set<String>): List<String> =
+    categoryLabels.keys.filter { it in categories } + categories.filterNot { it in categoryLabels }.sorted()
+
+@Composable
+internal fun vocabularyCategoryLabel(category: String): String =
+    categoryLabels[category]?.let { stringResource(it) } ?: category
+
 @Composable
 internal fun VocabularyActionButtons(
     onCategoriesClick: () -> Unit,
@@ -132,8 +139,7 @@ internal fun VocabularyCategoriesDialog(
 ) {
     val defaultCategories = if (showAllCategories) categoryLabels.keys else alwaysVisibleCategories
     val visibleCategories = defaultCategories + categoryCounts.keys + checkedCategories
-    val categories = categoryLabels.keys.filter { it in visibleCategories } +
-        visibleCategories.filterNot { it in categoryLabels }.sorted()
+    val categories = orderedVocabularyCategories(visibleCategories)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -142,7 +148,7 @@ internal fun VocabularyCategoriesDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 categories.forEach { category ->
                     val checked = category in checkedCategories
-                    val label = categoryLabels[category]?.let { stringResource(it) } ?: category
+                    val label = vocabularyCategoryLabel(category)
                     val count = categoryCounts[category] ?: 0
                     Row(
                         modifier = Modifier.fillMaxWidth()

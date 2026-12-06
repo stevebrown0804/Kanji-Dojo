@@ -76,6 +76,7 @@ sealed interface MojiInfoData {
 
 data class VocabInfoData(
     val word: JapaneseWord,
+    val categories: StateFlow<Set<String>>,
     val senseList: List<Sense>,
     val detailedJapaneseWord: DetailedJapaneseWord,
     val sentences: Paginateable<Sentence>

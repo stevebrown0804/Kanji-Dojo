@@ -1,12 +1,18 @@
 package ua.syt0r.kanji.presentation.screen.main.screen.info.use_case
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import ua.syt0r.kanji.core.app_data.AppDataRepository
+import ua.syt0r.kanji.core.app_data.SelectedVocabularyCategory
+import ua.syt0r.kanji.core.app_data.UserVocabularyCategory
 import ua.syt0r.kanji.core.app_data.data.DetailedJapaneseWord
 import ua.syt0r.kanji.core.app_data.data.DetailedVocabReading
 import ua.syt0r.kanji.core.app_data.data.DetailedVocabSense
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.core.app_data.data.VocabReading
+import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
 import ua.syt0r.kanji.core.user_data.UserVocabulary
 import ua.syt0r.kanji.presentation.common.paginateable
 import ua.syt0r.kanji.presentation.screen.main.screen.info.InfoScreenContract
@@ -16,6 +22,7 @@ import ua.syt0r.kanji.presentation.screen.main.screen.info.VocabInfoData
 
 class InfoLoadVocabStateUseCase(
     private val appDataRepository: AppDataRepository,
+    private val kanjiVocabularySelections: KanjiVocabularySelections,
     private val userVocabulary: UserVocabulary
 ) : InfoScreenContract.LoadVocabStateUseCase {
 
@@ -66,12 +73,24 @@ class InfoLoadVocabStateUseCase(
 
         val vocabInfoData = VocabInfoData(
             word = targetWord,
+            categories = getCategories(targetWord.id, coroutineScope),
             senseList = matchingSenses,
             detailedJapaneseWord = detailedWord,
             sentences = sentencePaginateable
         )
 
         return ScreenState.Loaded.Vocab(vocabInfoData)
+    }
+
+    private suspend fun getCategories(id: Long, coroutineScope: CoroutineScope): StateFlow<Set<String>> {
+        val categories = if (id < 0) {
+            setOf(UserVocabularyCategory)
+        } else {
+            appDataRepository.getVocabularyCategories(id)
+        }
+        return kanjiVocabularySelections.observeAll().map { selectedIds ->
+            if (id in selectedIds) categories + SelectedVocabularyCategory else categories
+        }.stateIn(coroutineScope)
     }
 
     private fun DetailedVocabReading.matches(vocabReading: VocabReading): Boolean {

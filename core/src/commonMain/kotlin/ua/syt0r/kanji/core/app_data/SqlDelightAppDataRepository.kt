@@ -208,17 +208,14 @@ class SqlDelightAppDataRepository(
                     }
 
                     headwords.map { headword ->
-                        // Miscellaneous tags for the original dictionary describe ordinary words.
-                        val categories = if (headword.name_entry_id == null && headword.station_entry_id == null) {
-                            setOf("kanji-dojo")
-                        } else {
-                            nameCategories[headword.entry_id]?.toSet() ?: setOf("unclass")
-                        }
                         KanjiVocabularyEntry(
                             id = headword.entry_id,
                             displaySpelling = headword.display_spelling,
                             searchForms = formsByEntry.getValue(headword.entry_id).distinct(),
-                            categories = categories
+                            categories = vocabularyCategories(
+                                isImportedName = headword.name_entry_id != null || headword.station_entry_id != null,
+                                nameTags = nameCategories[headword.entry_id].orEmpty()
+                            )
                         )
                     }
                 }
@@ -394,6 +391,19 @@ class SqlDelightAppDataRepository(
     override suspend fun getDetailedWord(id: Long): DetailedJapaneseWord? = vocabQuery {
         getDetailedWordInternal(id)
     }
+
+    override suspend fun getVocabularyCategories(id: Long): Set<String> = vocabQuery {
+        val isImportedName = getImportedNameEntryId(id).executeAsOneOrNull() != null
+        val nameTags = if (isImportedName) {
+            getKanjiVocabularyCategories(listOf(id)).executeAsList().map { it.miscellaneous_info }
+        } else {
+            emptyList()
+        }
+        vocabularyCategories(isImportedName, nameTags)
+    }
+
+    private fun vocabularyCategories(isImportedName: Boolean, nameTags: List<String>): Set<String> =
+        if (isImportedName) nameTags.toSet().ifEmpty { setOf("unclass") } else setOf("kanji-dojo")
 
     override suspend fun getImportDeckWordsCount(classification: String): Int = vocabQuery {
         getVocabDeckCardsCount(classification).executeAsOne().toInt()

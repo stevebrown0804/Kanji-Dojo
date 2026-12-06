@@ -158,6 +158,8 @@
     <string name="info_kanji_vocab_search">Search vocabulary</string>
     <string name="info_kanji_vocab_categories">Categories</string>
     <string name="info_kanji_vocab_category_count">%1$s (%2$d)</string>
+    <string name="info_vocab_category_header">Category:</string>
+    <string name="info_vocab_category_inline">Category: %1$s</string>
     <string name="info_kanji_vocab_categories_done">Done</string>
     <string name="info_kanji_vocab_select">Select</string>
     <string name="info_kanji_vocab_selection_failed">Could not select this word.</string>
