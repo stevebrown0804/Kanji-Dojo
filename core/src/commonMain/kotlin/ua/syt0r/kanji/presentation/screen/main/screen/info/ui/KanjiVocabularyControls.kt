@@ -16,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -29,13 +28,14 @@ import ua.syt0r.kanji.info_kanji_vocab_search
 import ua.syt0r.kanji.info_kanji_vocab_select
 import ua.syt0r.kanji.info_kanji_vocab_selection_failed
 import ua.syt0r.kanji.presentation.common.theme.Dimens
-import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesButton
+import ua.syt0r.kanji.presentation.common.ui.VocabularyActionButtons
 
 @Composable
 internal fun KanjiVocabularyControls(
     query: String,
     onQueryChange: (String) -> Unit,
-    onCategoriesClick: () -> Unit
+    onCategoriesClick: () -> Unit,
+    onAddVocabularyClick: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
     Column(
@@ -43,7 +43,6 @@ internal fun KanjiVocabularyControls(
             horizontal = Dimens.ContentPadding,
             vertical = Dimens.SpacingMid
         ),
-        horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(Dimens.SpacingSmall)
     ) {
         OutlinedTextField(
@@ -55,7 +54,10 @@ internal fun KanjiVocabularyControls(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() })
         )
-        VocabularyCategoriesButton(onClick = onCategoriesClick)
+        VocabularyActionButtons(
+            onCategoriesClick = onCategoriesClick,
+            onAddClick = onAddVocabularyClick
+        )
     }
 }
 

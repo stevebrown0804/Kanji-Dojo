@@ -13,13 +13,15 @@ val infoScreenModule = module {
             characterClassifier = get(),
             mojiPracticeRepository = get(),
             analyticsManager = get(),
-            kanjiVocabularySelections = get()
+            kanjiVocabularySelections = get(),
+            userVocabulary = get()
         )
     }
 
     factory<InfoScreenContract.LoadVocabStateUseCase> {
         InfoLoadVocabStateUseCase(
-            appDataRepository = get()
+            appDataRepository = get(),
+            userVocabulary = get()
         )
     }
 

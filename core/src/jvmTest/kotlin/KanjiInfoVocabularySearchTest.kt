@@ -7,6 +7,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import ua.syt0r.kanji.core.app_data.KanjiVocabularyEntry
+import ua.syt0r.kanji.core.app_data.UserVocabularyCategory
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.core.app_data.data.VocabReading
 import ua.syt0r.kanji.core.logger.LoggerConfiguration
@@ -49,6 +50,32 @@ class KanjiInfoVocabularySearchTest {
 
                     val cleared = vocabulary.paginate(this, " ", checkedCategories, selectedIds)
                     assertEquals(listOf(1L, 60L), cleared.list.value.map { it.id })
+
+                    val savedWord = JapaneseWord(
+                        id = -1L,
+                        reading = VocabReading("山登り", "やまのぼり", null),
+                        glossary = listOf("mountain climbing"),
+                        partOfSpeechList = emptyList()
+                    )
+                    val savedWords = listOf(savedWord)
+                    val mixed = vocabulary.paginate(this, "山", checkedCategories, selectedIds, savedWords)
+                    assertEquals(62, mixed.total)
+                    assertEquals(listOf(-1L) + (1L..49L), mixed.list.value.map { it.id })
+                    mixed.loadMore()
+                    assertEquals(
+                        listOf(-1L) + (1L..61L),
+                        mixed.list.first { it.size == 62 }.map { it.id }
+                    )
+
+                    val byKana = vocabulary.paginate(
+                        this, "ヤマノボリ", checkedCategories, selectedIds, savedWords
+                    )
+                    assertEquals(savedWords, byKana.list.value)
+                    val userCategory = vocabulary.paginate(
+                        this, "", setOf(UserVocabularyCategory), selectedIds, savedWords
+                    )
+                    assertEquals(savedWords, userCategory.list.value)
+                    assertEquals(2, vocabulary.selectedCount(selectedIds + savedWord.id, savedWords))
                 } finally {
                     coroutineContext.cancelChildren()
                 }

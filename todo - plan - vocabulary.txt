@@ -1,6 +1,7 @@
 Part 1 [COMPLETE, I think]
 
-	* Should we update the integration of the new vocabular words in the Search page?  TBD
+	* Should we update the integration of the new vocabulary words in the Search page?  TBD
+		* [Follow-up] What kind of 'integration' were we thinking of here? TBD....and if nothing comes to mind, let's delete this todo.
 	
 	
 Part 2 - Additions to the vocab. list in the user DB
@@ -8,6 +9,10 @@ Part 2 - Additions to the vocab. list in the user DB
 		Define a UI for adding new vocabulary
 		Decide on a minimal acceptable amt of field population of that data
 		Incorporate those words into the vocab. list
+		
+	* Where there's 'adding' there's gotta be 'editing,' I suppose
+		*...and removing.
+		* (Anything else? tbd)
 		
 Part 3 - Custom-sorting the vocabulary list
 	Current state: info screen: 'dictionary order'; drawing screen: custom mapping + remaining are dictionary order, iiuc

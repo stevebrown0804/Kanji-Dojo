@@ -16,11 +16,13 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import org.jetbrains.compose.resources.stringResource
 import ua.syt0r.kanji.Res
 import ua.syt0r.kanji.core.app_data.SelectedVocabularyCategory
+import ua.syt0r.kanji.core.app_data.UserVocabularyCategory
 import ua.syt0r.kanji.info_kanji_vocab_categories
 import ua.syt0r.kanji.info_kanji_vocab_categories_done
 import ua.syt0r.kanji.info_kanji_vocab_category_char
@@ -50,11 +52,14 @@ import ua.syt0r.kanji.info_kanji_vocab_category_ship
 import ua.syt0r.kanji.info_kanji_vocab_category_station
 import ua.syt0r.kanji.info_kanji_vocab_category_surname
 import ua.syt0r.kanji.info_kanji_vocab_category_unclass
+import ua.syt0r.kanji.info_kanji_vocab_category_user
 import ua.syt0r.kanji.info_kanji_vocab_category_work
 import ua.syt0r.kanji.presentation.common.theme.Dimens
+import ua.syt0r.kanji.vocab_card_action_add
 
 private val categoryLabels = mapOf(
     SelectedVocabularyCategory to Res.string.info_kanji_vocab_category_selected,
+    UserVocabularyCategory to Res.string.info_kanji_vocab_category_user,
     "kanji-dojo" to Res.string.info_kanji_vocab_category_kanji_dojo,
     "station" to Res.string.info_kanji_vocab_category_station,
     "place" to Res.string.info_kanji_vocab_category_place,
@@ -88,19 +93,49 @@ private val alwaysVisibleCategories = setOf(
 )
 
 @Composable
-internal fun VocabularyCategoriesButton(
-    onClick: () -> Unit,
+internal fun VocabularyActionButtons(
+    onCategoriesClick: () -> Unit,
+    onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
-    OutlinedButton(
-        modifier = modifier,
-        onClick = {
-            focusManager.clearFocus()
-            onClick()
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    onCategoriesClick()
+                }
+            ) {
+                Text(stringResource(Res.string.info_kanji_vocab_categories))
+            }
+            OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    onAddClick()
+                }
+            ) {
+                Text(stringResource(Res.string.vocab_card_action_add))
+            }
         }
-    ) {
-        Text(stringResource(Res.string.info_kanji_vocab_categories))
+    ) { measurables, constraints ->
+        val spacing = Dimens.SpacingMid.roundToPx()
+        val buttonConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val add = measurables[1].measure(buttonConstraints)
+        val categories = measurables[0].measure(
+            buttonConstraints.copy(maxWidth = (constraints.maxWidth - add.width - spacing).coerceAtLeast(0))
+        )
+        val width = constraints.maxWidth
+        val height = maxOf(categories.height, add.height, constraints.minHeight)
+        val categoriesStart = minOf(
+            (width - categories.width) / 2,
+            width - categories.width - spacing - add.width
+        ).coerceAtLeast(0)
+        layout(width, height) {
+            categories.placeRelative(categoriesStart, (height - categories.height) / 2)
+            add.placeRelative(categoriesStart + categories.width + spacing, (height - add.height) / 2)
+        }
     }
 }
 

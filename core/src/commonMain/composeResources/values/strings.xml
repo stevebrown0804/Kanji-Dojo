@@ -128,6 +128,7 @@
     <string name="info_no_data_jisho">Search on Jisho</string>
 
     <string name="info_kanji_vocab_category_selected">Selected</string>
+    <string name="info_kanji_vocab_category_user">User-added vocabulary</string>
     <string name="info_kanji_vocab_category_kanji_dojo">Kanji Dojo</string>
     <string name="info_kanji_vocab_category_station">Station names</string>
     <string name="info_kanji_vocab_category_place">Place names</string>
@@ -160,4 +161,11 @@
     <string name="info_kanji_vocab_categories_done">Done</string>
     <string name="info_kanji_vocab_select">Select</string>
     <string name="info_kanji_vocab_selection_failed">Could not select this word.</string>
+
+    <string name="add_vocabulary_title">Add vocabulary word</string>
+    <string name="add_vocabulary_kanji">Word with kanji (opt.):</string>
+    <string name="add_vocabulary_kana">Word in kana (req.):</string>
+    <string name="add_vocabulary_meaning">Meaning (req.):</string>
+    <string name="add_vocabulary_furigana">Furigana (opt.):</string>
+    <string name="add_vocabulary_save_failed">Could not save the vocabulary word.</string>
 </resources>

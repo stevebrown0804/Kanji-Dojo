@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS user_vocabulary (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    written_form TEXT,
+    kana_reading TEXT NOT NULL,
+    meaning TEXT NOT NULL
+);
+
+PRAGMA user_version = 20;

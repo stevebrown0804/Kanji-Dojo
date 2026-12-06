@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.compose.resources.stringResource
 import ua.syt0r.kanji.Res
+import ua.syt0r.kanji.core.app_data.UserVocabularyCategory
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.core.user_data.database.KanjiDeckTransferMode
 import ua.syt0r.kanji.core.user_data.database.MojiDeck
@@ -39,6 +40,7 @@ import ua.syt0r.kanji.presentation.common.AppListItem
 import ua.syt0r.kanji.presentation.common.ExtraListSpacerState
 import ua.syt0r.kanji.presentation.common.Paginateable
 import ua.syt0r.kanji.presentation.common.resources.string.resolveString
+import ua.syt0r.kanji.presentation.common.ui.AddVocabularyWordSheet
 import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesDialog
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckRemovalPrompt
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckTransferDialog
@@ -71,9 +73,11 @@ fun KanjiInfoUI(
     var vocabularyQuery by rememberSaveable(data.character) { mutableStateOf("") }
     var checkedCategories by rememberSaveable(data.character) { mutableStateOf(emptyList<String>()) }
     var showCategories by rememberSaveable(data.character) { mutableStateOf(false) }
+    var showAddVocabulary by rememberSaveable(data.character) { mutableStateOf(false) }
     var wordToSelect by rememberSaveable(data.character) { mutableStateOf<Long?>(null) }
     var wordToSelectName by rememberSaveable(data.character) { mutableStateOf("") }
     val selectedIds by data.vocabulary.selectedIds.collectAsState(initial = emptySet())
+    val userWords by data.vocabulary.userWords.collectAsState(initial = emptyList())
     val searchText = vocabularyQuery.trim()
     val activeCategories = if (searchText.isEmpty()) checkedCategories.toSet() else emptySet()
     val selectedIdsForFilter = if (KanjiInfoVocabulary.SelectedCategory in activeCategories) {
@@ -82,13 +86,14 @@ fun KanjiInfoUI(
         emptySet()
     }
     val vocabulary by produceState<Paginateable<JapaneseWord>?>(
-        null, data.vocabulary, searchText, activeCategories, selectedIdsForFilter
+        null, data.vocabulary, searchText, activeCategories, selectedIdsForFilter, userWords
     ) {
         value = data.vocabulary.paginate(
             scope = this,
             query = searchText,
             checkedCategories = activeCategories,
-            selectedIds = selectedIdsForFilter
+            selectedIds = selectedIdsForFilter,
+            userWords = userWords
         )
         awaitCancellation()
     }
@@ -129,12 +134,13 @@ fun KanjiInfoUI(
                 onWordClick = onWordClick,
                 onFuriganaClick = onFuriganaClick,
                 addWordToVocabDeckClick = examples.addWordToDeck,
-                initialCount = data.vocabulary.total,
+                initialCount = data.vocabulary.total + userWords.size,
                 controls = {
                     KanjiVocabularyControls(
                         query = vocabularyQuery,
                         onQueryChange = { vocabularyQuery = it },
-                        onCategoriesClick = { showCategories = true }
+                        onCategoriesClick = { showCategories = true },
+                        onAddVocabularyClick = { showAddVocabulary = true }
                     )
                 },
                 onWordLongClick = { word ->
@@ -151,9 +157,14 @@ fun KanjiInfoUI(
     )
 
     if (showCategories) {
+        val categoryCounts = data.vocabulary.categoryCounts.toMutableMap()
+        if (userWords.isNotEmpty() || UserVocabularyCategory in checkedCategories) {
+            categoryCounts[UserVocabularyCategory] = userWords.size
+        }
+        categoryCounts[KanjiInfoVocabulary.SelectedCategory] =
+            data.vocabulary.selectedCount(selectedIds, userWords)
         VocabularyCategoriesDialog(
-            categoryCounts = data.vocabulary.categoryCounts +
-                (KanjiInfoVocabulary.SelectedCategory to data.vocabulary.selectedCount(selectedIds)),
+            categoryCounts = categoryCounts,
             checkedCategories = checkedCategories.toSet(),
             onToggle = { category ->
                 checkedCategories = if (category in checkedCategories) {
@@ -164,6 +175,10 @@ fun KanjiInfoUI(
             },
             onDismiss = { showCategories = false }
         )
+    }
+
+    if (showAddVocabulary) {
+        AddVocabularyWordSheet(onDismiss = { showAddVocabulary = false })
     }
 
     wordToSelect?.let { id ->

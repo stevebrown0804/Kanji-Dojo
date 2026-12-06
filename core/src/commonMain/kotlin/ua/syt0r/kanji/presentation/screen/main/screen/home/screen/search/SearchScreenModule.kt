@@ -45,6 +45,7 @@ val searchScreenModule = module {
             searchByRadicalsUseCase = get(),
             updateEnabledRadicalsUseCase = get(),
             kanjiVocabularySelections = get(),
+            userVocabulary = get(),
             analyticsManager = get()
         )
     }

@@ -3,10 +3,12 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import ua.syt0r.kanji.core.user_data.SqlDelightKanjiVocabularySelections
+import ua.syt0r.kanji.core.user_data.SqlDelightUserVocabulary
 import ua.syt0r.kanji.core.user_data.database.KanjiDeckTransferMode
 import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingRepository
 import ua.syt0r.kanji.core.user_data.database.MojiDeckSchedulingSettings
@@ -70,6 +72,7 @@ class OfflineDatabaseMigrationTest {
         val database = UserDataDatabase(driver)
         insertStudyRecords(driver)
         val before = studyRecords(database)
+        driver.execute(null, "DROP TABLE user_vocabulary", 0)
         driver.execute(null, "DROP TABLE kanji_vocabulary_selection", 0)
         driver.execute(null, "DROP TABLE kanji_flawless_reviews", 0)
         removeFixedReviewSchema(driver)
@@ -94,6 +97,7 @@ class OfflineDatabaseMigrationTest {
         assertTrue(MojiDeckSchedulingRepository(manager).getFixedCards(1).isEmpty())
         assertEquals(0L, MojiDeckSchedulingRepository(manager).getConsecutiveFlawlessReviews("X"))
         assertTrue(SqlDelightKanjiVocabularySelections(manager).observe("山").first().isEmpty())
+        assertTrue(SqlDelightUserVocabulary(manager).observe().first().isEmpty())
     }
 
     @Test
@@ -230,6 +234,47 @@ class OfflineDatabaseMigrationTest {
         assertEquals(setOf(123L), reopened.observe("手").first())
         assertTrue(reopened.observe("線").first().isEmpty())
         assertEquals(setOf(123L, 10_007_567L), reopened.observeAll().first())
+    }
+
+    @Test
+    fun version19MigrationAddsUserVocabularyAndPreservesSelections() = withDatabase { manager, driver ->
+        val database = UserDataDatabase(driver)
+        insertStudyRecords(driver)
+        val before = studyRecords(database)
+        val selections = SqlDelightKanjiVocabularySelections(manager)
+        selections.select("山", 123)
+        driver.execute(null, "DROP TABLE user_vocabulary", 0)
+        driver.execute(null, "PRAGMA user_version = 19", 0)
+
+        UserDataDatabase.Schema.migrate(driver, 19, UserDataDatabase.Schema.version).value
+
+        assertEquals(before, studyRecords(database))
+        assertEquals(UserDataDatabase.Schema.version, databaseVersion(driver))
+        assertEquals(setOf(123L), selections.observe("山").first())
+        val vocabulary = SqlDelightUserVocabulary(manager)
+        assertTrue(vocabulary.observe().first().isEmpty())
+
+        assertFailsWith<IllegalArgumentException> { vocabulary.add(null, " ", "meaning") }
+        assertFailsWith<IllegalArgumentException> { vocabulary.add(null, "かな", " ") }
+        vocabulary.add(" 山 ", " やま ", " mountain ")
+        vocabulary.add("山", "やま", "mountain")
+        vocabulary.add("山", "やま", "pile")
+        vocabulary.add(" ", "かな", "kana")
+        vocabulary.add(null, "かな", "kana")
+
+        val reopened = SqlDelightUserVocabulary(manager)
+        val words = reopened.observe().first()
+        assertEquals(listOf("kana", "pile", "mountain"), words.map { it.glossary.single() })
+        val mountain = words.last()
+        assertEquals("山", mountain.reading.kanjiReading)
+        assertEquals("やま", mountain.reading.kanaReading)
+        assertNull(mountain.reading.furigana)
+        assertNull(words.first().reading.kanjiReading)
+        assertTrue(words.all { it.id < 0 })
+        assertEquals(mountain, reopened.find(mountain.id))
+        assertNull(reopened.find(123L))
+        selections.select("山", mountain.id)
+        assertEquals(setOf(123L, mountain.id), selections.observe("山").first())
     }
 
     private fun removeFixedReviewSchema(driver: JdbcSqliteDriver) {

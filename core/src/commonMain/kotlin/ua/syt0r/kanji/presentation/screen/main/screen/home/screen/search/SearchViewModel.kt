@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import ua.syt0r.kanji.core.analytics.AnalyticsManager
 import ua.syt0r.kanji.core.logger.Logger
 import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
+import ua.syt0r.kanji.core.user_data.UserVocabulary
 import ua.syt0r.kanji.presentation.common.PaginatableJapaneseWordList
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.SearchScreenContract.ScreenState
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.data.RadicalSearchState
@@ -35,6 +36,7 @@ class SearchViewModel(
     private val searchByRadicalsUseCase: SearchScreenContract.SearchByRadicalsUseCase,
     private val updateEnabledRadicalsUseCase: SearchScreenContract.UpdateEnabledRadicalsUseCase,
     private val kanjiVocabularySelections: KanjiVocabularySelections,
+    private val userVocabulary: UserVocabulary,
     private val analyticsManager: AnalyticsManager
 ) : SearchScreenContract.ViewModel {
 
@@ -128,9 +130,9 @@ class SearchViewModel(
     }
 
     private fun handleSearchQueries() = viewModelScope.launch {
-        searchInput.combine(kanjiVocabularySelections.observeAll()) { input, selectedIds ->
-            input to selectedIds
-        }.collectLatest { (input, selectedIds) ->
+        combine(searchInput, kanjiVocabularySelections.observeAll(), userVocabulary.observe()) {
+            input, selectedIds, userWords -> Triple(input, selectedIds, userWords)
+        }.collectLatest { (input, selectedIds, userWords) ->
             if (input !== searchInput.value) return@collectLatest
 
             val previousResult = displayedResult
@@ -141,6 +143,7 @@ class SearchViewModel(
                         input = input.text,
                         categories = input.categories,
                         selectedVocabularyIds = selectedIds,
+                        userWords = userWords,
                         previousResult = previousResult
                     )
                 }

@@ -1,4 +1,4 @@
-PRAGMA user_version = 19;
+PRAGMA user_version = 20;
 
 getLastInsertRowId:
 SELECT last_insert_rowid();
@@ -252,6 +252,30 @@ SELECT DISTINCT entry_id FROM kanji_vocabulary_selection;
 
 insertKanjiVocabularySelection:
 INSERT OR IGNORE INTO kanji_vocabulary_selection (kanji, entry_id) VALUES (:kanji, :entryId);
+
+
+------- USER VOCABULARY -------
+
+CREATE TABLE IF NOT EXISTS user_vocabulary (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    written_form TEXT,
+    kana_reading TEXT NOT NULL,
+    meaning TEXT NOT NULL
+);
+
+listUserVocabulary:
+SELECT * FROM user_vocabulary ORDER BY id DESC;
+
+findUserVocabulary:
+SELECT * FROM user_vocabulary WHERE id = :id;
+
+insertUserVocabulary:
+INSERT INTO user_vocabulary (written_form, kana_reading, meaning)
+SELECT :writtenForm, :kanaReading, :meaning
+WHERE NOT EXISTS (
+    SELECT 1 FROM user_vocabulary
+    WHERE written_form IS :writtenForm AND kana_reading = :kanaReading AND meaning = :meaning
+);
 
 
 ------- FSRS -------

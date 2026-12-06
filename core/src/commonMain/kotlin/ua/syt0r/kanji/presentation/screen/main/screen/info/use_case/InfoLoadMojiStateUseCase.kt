@@ -3,6 +3,7 @@ package ua.syt0r.kanji.presentation.screen.main.screen.info.use_case
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
@@ -17,6 +18,7 @@ import ua.syt0r.kanji.core.japanese.CharacterClassifier
 import ua.syt0r.kanji.core.japanese.getKanaInfo
 import ua.syt0r.kanji.core.japanese.isKana
 import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
+import ua.syt0r.kanji.core.user_data.UserVocabulary
 import ua.syt0r.kanji.core.user_data.database.MojiPracticeRepository
 import ua.syt0r.kanji.presentation.common.Paginateable
 import ua.syt0r.kanji.presentation.common.paginateable
@@ -35,7 +37,8 @@ class InfoLoadMojiStateUseCase(
     private val characterClassifier: CharacterClassifier,
     private val mojiPracticeRepository: MojiPracticeRepository,
     private val analyticsManager: AnalyticsManager,
-    private val kanjiVocabularySelections: KanjiVocabularySelections
+    private val kanjiVocabularySelections: KanjiVocabularySelections,
+    private val userVocabulary: UserVocabulary
 ) : InfoScreenContract.LoadMojiStateUseCase {
 
     companion object {
@@ -133,7 +136,10 @@ class InfoLoadMojiStateUseCase(
                 catalogEntries = appDataRepository.getKanjiVocabularyEntries(character),
                 selectedIds = kanjiVocabularySelections.observe(character),
                 loadWords = appDataRepository::getKanjiVocabularyWords,
-                selectWord = { kanjiVocabularySelections.select(character, it) }
+                selectWord = { kanjiVocabularySelections.select(character, it) },
+                userWords = userVocabulary.observe().map { words ->
+                    words.filter { it.reading.kanjiReading?.contains(character) == true }
+                }.distinctUntilChanged()
             ),
             sentences = getPaginateableSentences(character, coroutineScope)
         )

@@ -1,4 +1,5 @@
 import androidx.compose.runtime.mutableStateOf
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -6,19 +7,26 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import ua.syt0r.kanji.core.analytics.PrintAnalyticsManager
 import ua.syt0r.kanji.core.app_data.SelectedVocabularyCategory
+import ua.syt0r.kanji.core.app_data.SqlDelightAppDataRepository
+import ua.syt0r.kanji.core.app_data.UserVocabularyCategory
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.core.app_data.data.VocabReading
+import ua.syt0r.kanji.core.app_data.db.AppDataDatabase
 import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
+import ua.syt0r.kanji.core.user_data.UserVocabulary
 import ua.syt0r.kanji.presentation.common.PaginatableJapaneseWordList
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.SearchScreenContract
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.SearchScreenContract.ScreenState
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.SearchViewModel
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.data.RadicalSearchListItem
+import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.use_case.SearchScreenLoadMoreWordsUseCase
+import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.use_case.SearchScreenProcessInputUseCase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -37,6 +45,7 @@ class SearchVocabularyCategoryTest {
                     input: String,
                     categories: Set<String>,
                     selectedVocabularyIds: Set<Long>,
+                    userWords: List<JapaneseWord>,
                     previousResult: ScreenState?
                 ): ScreenState {
                     val words = when {
@@ -81,6 +90,12 @@ class SearchVocabularyCategoryTest {
                 override fun observeAll() = selectedIds
                 override suspend fun select(kanji: String, entryId: Long) = Unit
             },
+            userVocabulary = object : UserVocabulary {
+                override fun observe() = flowOf(emptyList<JapaneseWord>())
+                override suspend fun find(entryId: Long) = null
+                override suspend fun add(writtenForm: String?, kanaReading: String, meaning: String) =
+                    error("Unexpected save")
+            },
             analyticsManager = PrintAnalyticsManager()
         )
 
@@ -112,6 +127,55 @@ class SearchVocabularyCategoryTest {
             assertEquals(listOf(2L), newQuery.words.value.items.map { it.id })
         } finally {
             job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun savedWordsPageWithDictionaryMatchesAndCountOnceAcrossCategories() = runBlocking {
+        JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+            AppDataDatabase.Schema.create(driver)
+            for (id in 1..3) {
+                driver.execute(null, "INSERT INTO vocab_entry VALUES ($id)", 0)
+                driver.execute(
+                    null,
+                    "INSERT INTO vocab_kana_element VALUES ($id, $id, 'やま$id', 1, $id)",
+                    0
+                )
+                driver.execute(null, "INSERT INTO vocab_sense VALUES ($id, $id)", 0)
+            }
+            val repository = SqlDelightAppDataRepository(CompletableDeferred(AppDataDatabase(driver)))
+            val search = SearchScreenProcessInputUseCase(repository)
+            val paging = SearchScreenLoadMoreWordsUseCase(repository)
+            val userWords = (1L..53L).map { id ->
+                word(-id).copy(reading = VocabReading("山$id", "やま$id", null))
+            } + word(-54L).copy(reading = VocabReading(null, "そら", null))
+            val selectedIds = setOf(1L, -1L, -54L)
+            val initial = search.process("や_", emptySet(), selectedIds, userWords, null)
+            assertEquals(53, initial.categoryCounts[UserVocabularyCategory])
+            assertEquals(2, initial.categoryCounts[SelectedVocabularyCategory])
+            assertEquals(56, initial.words.value.totalCount)
+            assertEquals((1L..50L).map { -it }, initial.words.value.items.map { it.id })
+
+            val expanded = paging.loadMore(initial)
+            val expected = (1L..53L).map { -it } + listOf(1L, 2L, 3L)
+            assertEquals(expected, expanded.items.map { it.id })
+
+            val categories = setOf(UserVocabularyCategory, SelectedVocabularyCategory)
+            val filtered = search.process("や_", categories, selectedIds, userWords, initial)
+            assertEquals(54, filtered.words.value.totalCount)
+            assertEquals(expected.filter { it < 0 || it == 1L }, paging.loadMore(filtered).items.map { it.id })
+
+            val spellingMatch = search.process("山53", emptySet(), selectedIds, userWords, filtered)
+            assertEquals(listOf(-53L), spellingMatch.words.value.items.map { it.id })
+            val kanaOnlyMatch = search.process("そら", emptySet(), selectedIds, userWords, spellingMatch)
+            assertEquals(listOf(-54L), kanaOnlyMatch.words.value.items.map { it.id })
+
+            val unrelatedSave = userWords + word(-55L)
+            val unchanged = search.process("そら", emptySet(), selectedIds, unrelatedSave, kanaOnlyMatch)
+            assertSame(kanaOnlyMatch.words, unchanged.words)
+            val newMatch = word(-56L).copy(reading = VocabReading(null, "そらいろ", null))
+            val updated = search.process("そら", emptySet(), selectedIds, unrelatedSave + newMatch, unchanged)
+            assertEquals(listOf(-54L, -56L), updated.words.value.items.map { it.id })
         }
     }
 

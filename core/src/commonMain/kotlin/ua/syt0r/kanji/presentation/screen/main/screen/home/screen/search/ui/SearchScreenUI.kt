@@ -74,7 +74,8 @@ import ua.syt0r.kanji.presentation.common.rememberCollapsibleContainerState
 import ua.syt0r.kanji.presentation.common.resources.string.resolveString
 import ua.syt0r.kanji.presentation.common.theme.Dimens
 import ua.syt0r.kanji.presentation.common.trackItemPosition
-import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesButton
+import ua.syt0r.kanji.presentation.common.ui.AddVocabularyWordSheet
+import ua.syt0r.kanji.presentation.common.ui.VocabularyActionButtons
 import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesDialog
 import ua.syt0r.kanji.presentation.common.ui.kanji.HighlightedMoji
 import ua.syt0r.kanji.presentation.dialog.SaveWordDialog
@@ -105,6 +106,7 @@ fun SearchScreenUI(
         mutableStateOf(emptySet<String>())
     }
     var showCategories by rememberSaveable { mutableStateOf(false) }
+    var showAddVocabulary by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         snapshotFlow { inputState.value }
@@ -123,6 +125,10 @@ fun SearchScreenUI(
             onDismiss = { showCategories = false },
             showAllCategories = inputState.value.text.isEmpty()
         )
+    }
+
+    if (showAddVocabulary) {
+        AddVocabularyWordSheet(onDismiss = { showAddVocabulary = false })
     }
 
     ModalBottomSheetLayout(
@@ -163,10 +169,10 @@ fun SearchScreenUI(
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    VocabularyCategoriesButton(
-                        onClick = { showCategories = true },
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                            .padding(horizontal = Dimens.ContentPadding)
+                    VocabularyActionButtons(
+                        onCategoriesClick = { showCategories = true },
+                        onAddClick = { showAddVocabulary = true },
+                        modifier = Modifier.padding(horizontal = Dimens.ContentPadding)
                             .padding(bottom = Dimens.SpacingSmall)
                     )
                 }

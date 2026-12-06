@@ -119,6 +119,7 @@
     <string name="migration_dialog_saving_changes">変更を適用中...</string>
 
     <string name="info_kanji_vocab_category_selected">選択済み</string>
+    <string name="info_kanji_vocab_category_user">追加した単語</string>
     <string name="info_kanji_vocab_category_kanji_dojo">Kanji Dojo</string>
     <string name="info_kanji_vocab_category_station">駅名</string>
     <string name="info_kanji_vocab_category_place">地名</string>
@@ -151,4 +152,11 @@
     <string name="info_kanji_vocab_categories_done">完了</string>
     <string name="info_kanji_vocab_select">選択</string>
     <string name="info_kanji_vocab_selection_failed">この単語を選択できませんでした。</string>
+
+    <string name="add_vocabulary_title">単語を追加</string>
+    <string name="add_vocabulary_kanji">漢字表記（任意）：</string>
+    <string name="add_vocabulary_kana">かな表記（必須）：</string>
+    <string name="add_vocabulary_meaning">意味（必須）：</string>
+    <string name="add_vocabulary_furigana">ふりがな（任意）：</string>
+    <string name="add_vocabulary_save_failed">単語を保存できませんでした。</string>
 </resources>

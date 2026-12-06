@@ -3,6 +3,8 @@ package ua.syt0r.kanji.core.user_data.database
 import org.koin.core.module.Module
 import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
 import ua.syt0r.kanji.core.user_data.SqlDelightKanjiVocabularySelections
+import ua.syt0r.kanji.core.user_data.SqlDelightUserVocabulary
+import ua.syt0r.kanji.core.user_data.UserVocabulary
 import ua.syt0r.kanji.core.user_data.database.migration.UserDataDatabaseMigrationProvider
 import ua.syt0r.kanji.core.user_data.database.sqldelight.SqlDelightFsrsCardRepository
 import ua.syt0r.kanji.core.user_data.database.sqldelight.SqlDelightMojiPracticeRepository
@@ -36,6 +38,7 @@ fun Module.addUserDataDatabaseDefinitions() {
     single { SingleDeckPerKanjiPreference(databaseManager = get()) }
 
     single<KanjiVocabularySelections> { SqlDelightKanjiVocabularySelections(databaseManager = get()) }
+    single<UserVocabulary> { SqlDelightUserVocabulary(databaseManager = get()) }
 
     single<MojiPracticeRepository> {
         SqlDelightMojiPracticeRepository(

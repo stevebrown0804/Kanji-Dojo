@@ -1,6 +1,7 @@
 package ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search
 
 import androidx.compose.runtime.State
+import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.presentation.common.PaginatableJapaneseWordList
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.data.RadicalSearchListItem
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.data.RadicalSearchState
@@ -36,7 +37,9 @@ interface SearchScreenContract {
         val query: String,
         val categoryCounts: Map<String, Int> = emptyMap(),
         val checkedCategories: Set<String> = emptySet(),
-        val selectedVocabularyIds: Set<Long> = emptySet()
+        val selectedVocabularyIds: Set<Long> = emptySet(),
+        val filteredUserWords: List<JapaneseWord> = emptyList(),
+        val bundledCategoryCounts: Map<String, Int> = emptyMap()
     )
 
     interface ProcessInputUseCase {
@@ -44,6 +47,7 @@ interface SearchScreenContract {
             input: String,
             categories: Set<String>,
             selectedVocabularyIds: Set<Long>,
+            userWords: List<JapaneseWord>,
             previousResult: ScreenState?
         ): ScreenState
     }
