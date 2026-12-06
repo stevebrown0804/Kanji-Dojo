@@ -4,7 +4,7 @@ Part 2 - Additions to the vocab. list in the user DB
 	Allow further additions to the user DB
 		Define a UI for adding new vocabulary
 		Decide on a minimal acceptable amt of field population of that data
-		Incorproate those words into the vocab. list
+		Incorporate those words into the vocab. list
 		
 Part 3 - Custom-sorting the vocabulary list
 	Current state: info screen: 'dictionary order'; drawing screen: custom mapping + remaining are dictionary order, iiuc
