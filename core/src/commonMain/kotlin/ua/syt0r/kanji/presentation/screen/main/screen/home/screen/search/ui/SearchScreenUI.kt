@@ -165,7 +165,7 @@ fun SearchScreenUI(
                     )
                     VocabularyCategoriesButton(
                         onClick = { showCategories = true },
-                        modifier = Modifier.align(Alignment.End)
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
                             .padding(horizontal = Dimens.ContentPadding)
                             .padding(bottom = Dimens.SpacingSmall)
                     )
