@@ -20,6 +20,7 @@ interface SearchScreenContract {
         val radicalsState: State<RadicalSearchState>
 
         fun search(input: String)
+        fun toggleVocabularyCategory(category: String)
         fun loadMoreWords()
 
         // Added for performance issues, loaded list makes switching to screen junky
@@ -32,11 +33,19 @@ interface SearchScreenContract {
         val isLoading: Boolean,
         val characters: List<String>,
         val words: State<PaginatableJapaneseWordList>,
-        val query: String
+        val query: String,
+        val categoryCounts: Map<String, Int> = emptyMap(),
+        val checkedCategories: Set<String> = emptySet(),
+        val selectedVocabularyIds: Set<Long> = emptySet()
     )
 
     interface ProcessInputUseCase {
-        suspend fun process(input: String): ScreenState
+        suspend fun process(
+            input: String,
+            categories: Set<String>,
+            selectedVocabularyIds: Set<Long>,
+            previousResult: ScreenState?
+        ): ScreenState
     }
 
     interface LoadRadicalsUseCase {
@@ -48,7 +57,7 @@ interface SearchScreenContract {
     }
 
     interface LoadMoreWordsUseCase {
-        suspend fun loadMore(state: ScreenState)
+        suspend fun loadMore(state: ScreenState): PaginatableJapaneseWordList
     }
 
     interface UpdateEnabledRadicalsUseCase {

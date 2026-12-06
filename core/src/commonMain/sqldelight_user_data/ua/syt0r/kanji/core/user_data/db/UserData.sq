@@ -247,6 +247,9 @@ CREATE TABLE IF NOT EXISTS kanji_vocabulary_selection (
 getKanjiVocabularySelections:
 SELECT entry_id FROM kanji_vocabulary_selection WHERE kanji = :kanji;
 
+getAllKanjiVocabularySelections:
+SELECT DISTINCT entry_id FROM kanji_vocabulary_selection;
+
 insertKanjiVocabularySelection:
 INSERT OR IGNORE INTO kanji_vocabulary_selection (kanji, entry_id) VALUES (:kanji, :entryId);
 

@@ -229,6 +229,7 @@ class OfflineDatabaseMigrationTest {
         assertEquals(setOf(123L, 10_007_567L), reopened.observe("山").first())
         assertEquals(setOf(123L), reopened.observe("手").first())
         assertTrue(reopened.observe("線").first().isEmpty())
+        assertEquals(setOf(123L, 10_007_567L), reopened.observeAll().first())
     }
 
     private fun removeFixedReviewSchema(driver: JdbcSqliteDriver) {

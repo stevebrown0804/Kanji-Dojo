@@ -132,6 +132,65 @@ class SqlDelightAppDataRepository(
             }
     }
 
+    override suspend fun getVocabularySearchCategoryCounts(
+        text: String,
+        selectedIds: Set<Long>
+    ): Map<String, Int> = vocabQuery {
+        getVocabularySearchCategoryCounts(text, selectedIds.toSearchLookup())
+            .executeAsList()
+            .associate { it.category to it.word_count.toInt() }
+    }
+
+    override suspend fun getFilteredWordsWithTextCount(
+        text: String,
+        categories: Set<String>,
+        selectedIds: Set<Long>
+    ): Int {
+        if (categories.isEmpty()) return getWordsWithTextCount(text)
+        return vocabQuery {
+            getFilteredVocabReadingsWithText(
+                text = text,
+                categories = categories.toSearchLookup(),
+                selectedIds = selectedIdsForFilter(categories, selectedIds),
+                countOnly = 1L,
+                offset = 0,
+                limit = 1
+            ).executeAsOneOrNull()?.result_count?.toInt() ?: 0
+        }
+    }
+
+    override suspend fun getFilteredWordsWithText(
+        text: String,
+        categories: Set<String>,
+        selectedIds: Set<Long>,
+        offset: Int,
+        limit: Int
+    ): List<JapaneseWord> {
+        if (categories.isEmpty()) return getWordsWithText(text, offset, limit)
+        return vocabQuery {
+            getFilteredVocabReadingsWithText(
+                text = text,
+                categories = categories.toSearchLookup(),
+                selectedIds = selectedIdsForFilter(categories, selectedIds),
+                countOnly = 0L,
+                offset = offset.toLong(),
+                limit = limit.toLong()
+            ).executeAsList().map { element ->
+                getWord(
+                    id = element.entry_id,
+                    kanaReading = element.reading.takeIf { element.isKana == 1L },
+                    kanjiReading = element.reading.takeIf { element.isKana == 0L }
+                )!!
+            }
+        }
+    }
+
+    private fun selectedIdsForFilter(categories: Set<String>, selectedIds: Set<Long>): String =
+        if (SelectedVocabularyCategory in categories) selectedIds.toSearchLookup() else ""
+
+    // A single bound value avoids SQLite's parameter limit for large selections.
+    private fun Set<*>.toSearchLookup(): String = joinToString(",", prefix = ",", postfix = ",")
+
     override suspend fun getKanjiVocabularyEntries(kanji: String): List<KanjiVocabularyEntry> =
         vocabQuery {
             getKanjiVocabularyHeadwords(kanji).executeAsList()

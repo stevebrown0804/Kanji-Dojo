@@ -1,6 +1,7 @@
 package ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search
 
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -8,7 +9,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -19,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ua.syt0r.kanji.core.analytics.AnalyticsManager
 import ua.syt0r.kanji.core.logger.Logger
+import ua.syt0r.kanji.core.user_data.KanjiVocabularySelections
 import ua.syt0r.kanji.presentation.common.PaginatableJapaneseWordList
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.SearchScreenContract.ScreenState
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.data.RadicalSearchState
@@ -30,11 +34,20 @@ class SearchViewModel(
     private val loadRadicalsUseCase: SearchScreenContract.LoadRadicalsUseCase,
     private val searchByRadicalsUseCase: SearchScreenContract.SearchByRadicalsUseCase,
     private val updateEnabledRadicalsUseCase: SearchScreenContract.UpdateEnabledRadicalsUseCase,
+    private val kanjiVocabularySelections: KanjiVocabularySelections,
     private val analyticsManager: AnalyticsManager
 ) : SearchScreenContract.ViewModel {
 
-    private val searchQueriesChannel = Channel<String>(Channel.BUFFERED)
-    private val loadMoreWordsChannel = Channel<Int>(Channel.RENDEZVOUS, BufferOverflow.DROP_LATEST)
+    // Each changed request has its own identity, including a rapid return to an earlier filter.
+    private class SearchInput(
+        val text: String = "",
+        val categories: Set<String> = emptySet()
+    )
+
+    private val searchInput = MutableStateFlow(SearchInput())
+    private val loadMoreWordsChannel =
+        Channel<ScreenState>(Channel.RENDEZVOUS, BufferOverflow.DROP_LATEST)
+    private var displayedResult: ScreenState? = null
 
     private val radicalsDataInitialLoadChannel = Channel<Unit>(Channel.BUFFERED)
     private val radicalsLoadedCompletable = CompletableDeferred<Unit>()
@@ -66,14 +79,24 @@ class SearchViewModel(
     }
 
     override fun search(input: String) {
-        Logger.d("sending input $input")
-        searchQueriesChannel.trySend(input)
+        updateSearchInput(SearchInput(input, searchInput.value.categories))
+    }
+
+    override fun toggleVocabularyCategory(category: String) {
+        val current = searchInput.value
+        val categories = if (category in current.categories) {
+            current.categories - category
+        } else {
+            current.categories + category
+        }
+        updateSearchInput(SearchInput(current.text, categories))
     }
 
     override fun loadMoreWords() {
-        Logger.d(">>")
-        val currentState = state.value.words.value
-        loadMoreWordsChannel.trySend(currentState.items.size)
+        val current = state.value
+        if (current === displayedResult && current.words.value.canLoadMore) {
+            loadMoreWordsChannel.trySend(current)
+        }
     }
 
     override fun loadRadicalsData() {
@@ -84,32 +107,59 @@ class SearchViewModel(
         radicalsSearchQueriesChannel.trySend(radicals)
     }
 
+    private fun updateSearchInput(input: SearchInput) {
+        val currentInput = searchInput.value
+        if (input.text == currentInput.text && input.categories == currentInput.categories) return
+
+        state.value = state.value.copy(
+            isLoading = true,
+            checkedCategories = input.categories,
+            categoryCounts = displayedResult
+                ?.takeIf { it.query == input.text }
+                ?.categoryCounts
+                .orEmpty()
+        )
+        searchInput.value = input
+    }
+
+    private fun showSearchResult(result: ScreenState) {
+        displayedResult = result
+        state.value = result
+    }
+
     private fun handleSearchQueries() = viewModelScope.launch {
-        searchQueriesChannel.consumeAsFlow()
-            .distinctUntilChanged()
-            .onEach {
-                Logger.d("loading for $it")
-                state.value = state.value.copy(isLoading = true)
+        searchInput.combine(kanjiVocabularySelections.observeAll()) { input, selectedIds ->
+            input to selectedIds
+        }.collectLatest { (input, selectedIds) ->
+            if (input !== searchInput.value) return@collectLatest
+
+            val previousResult = displayedResult
+            state.value = state.value.copy(isLoading = true)
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    processInputUseCase.process(
+                        input = input.text,
+                        categories = input.categories,
+                        selectedVocabularyIds = selectedIds,
+                        previousResult = previousResult
+                    )
+                }
+                if (input === searchInput.value) showSearchResult(result)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (exception: Exception) {
+                Logger.d("Vocabulary search failed for ${input.text}. $exception")
+                if (input === searchInput.value) {
+                    state.value = state.value.copy(
+                        isLoading = false,
+                        characters = previousResult?.takeIf { it.query == input.text }?.characters
+                            .orEmpty(),
+                        words = mutableStateOf(PaginatableJapaneseWordList(0, emptyList())),
+                        query = input.text
+                    )
+                }
             }
-            .collectLatest { input ->
-                kotlin.runCatching {
-                    /***
-                     * Async is not interrupted here, it executes completelly but result is ignored,
-                     * runInterruptible doesn't work as well, TODO interrupt
-                     * More details: https://github.com/Kotlin/kotlinx.coroutines/issues/3109
-                     */
-                    Logger.d("start searching for $input")
-                    async(coroutineContext + Dispatchers.IO) {
-                        Logger.d("processing input $input in background")
-                        val result = processInputUseCase.process(input)
-                        Logger.d("finished searching for $input")
-                        result
-                    }.also {
-                        Logger.d("applying new state for $input")
-                        state.value = it.await()
-                    }
-                }.onFailure { Logger.d("search for $input was interrupted, reason[$it]") }
-            }
+        }
     }
 
     private fun handleRadicalsLoading(radicalsLoadedCompletable: CompletableDeferred<Unit>) {
@@ -158,7 +208,14 @@ class SearchViewModel(
 
     private fun handleLoadMoreWordsRequests() = viewModelScope.launch {
         loadMoreWordsChannel.consumeAsFlow()
-            .collect { loadMoreWordsUseCase.loadMore(state.value) }
+            .collect { requestedState ->
+                if (requestedState === state.value) {
+                    val updatedWords = loadMoreWordsUseCase.loadMore(requestedState)
+                    if (requestedState === state.value) {
+                        showSearchResult(requestedState.copy(words = mutableStateOf(updatedWords)))
+                    }
+                }
+            }
     }
 
 }

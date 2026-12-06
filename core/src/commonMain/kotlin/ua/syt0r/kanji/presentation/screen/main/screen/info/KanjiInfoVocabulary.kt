@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import ua.syt0r.kanji.core.app_data.KanjiVocabularyEntry
+import ua.syt0r.kanji.core.app_data.SelectedVocabularyCategory
 import ua.syt0r.kanji.core.app_data.data.JapaneseWord
 import ua.syt0r.kanji.core.japanese.hiraganaToKatakana
 import ua.syt0r.kanji.core.japanese.katakanaToHiragana
@@ -74,6 +75,6 @@ class KanjiInfoVocabulary(
     }
 
     companion object {
-        const val SelectedCategory = "selected"
+        const val SelectedCategory = SelectedVocabularyCategory
     }
 }

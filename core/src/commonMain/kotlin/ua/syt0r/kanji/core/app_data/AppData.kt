@@ -42,6 +42,25 @@ interface AppDataRepository {
         limit: Int = Int.MAX_VALUE
     ): List<JapaneseWord>
 
+    suspend fun getVocabularySearchCategoryCounts(
+        text: String,
+        selectedIds: Set<Long>
+    ): Map<String, Int>
+
+    suspend fun getFilteredWordsWithTextCount(
+        text: String,
+        categories: Set<String>,
+        selectedIds: Set<Long>
+    ): Int
+
+    suspend fun getFilteredWordsWithText(
+        text: String,
+        categories: Set<String>,
+        selectedIds: Set<Long>,
+        offset: Int = 0,
+        limit: Int
+    ): List<JapaneseWord>
+
     suspend fun getKanjiVocabularyEntries(kanji: String): List<KanjiVocabularyEntry>
     suspend fun getKanjiVocabularyWords(entries: List<KanjiVocabularyEntry>): List<JapaneseWord>
 

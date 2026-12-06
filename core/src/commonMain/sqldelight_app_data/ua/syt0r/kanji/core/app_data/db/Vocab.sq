@@ -267,6 +267,79 @@ FROM grouped
 ORDER BY priority IS NULL, priority
 LIMIT :offset, :limit;
 
+getVocabularySearchCategoryCounts:
+WITH matching_entries AS (
+    SELECT entry_id FROM vocab_kanji_element WHERE reading LIKE '%' || :text || '%'
+    UNION
+    SELECT entry_id FROM vocab_kana_element WHERE reading LIKE '%' || :text || '%'
+), matched_sources AS (
+    SELECT matching_entries.entry_id,
+           CASE WHEN name.entry_id IS NULL AND station.entry_id IS NULL THEN 1 ELSE 0 END AS is_original
+    FROM matching_entries
+    LEFT JOIN jmnedict_entry AS name ON name.entry_id = matching_entries.entry_id
+    LEFT JOIN additional_station_entry AS station ON station.entry_id = matching_entries.entry_id
+), name_categories AS (
+    SELECT matched_sources.entry_id, miscellaneous.miscellaneous_info AS category
+    FROM matched_sources
+    CROSS JOIN vocab_sense
+    CROSS JOIN vocab_sense_miscellaneous AS miscellaneous
+    WHERE matched_sources.is_original = 0
+      AND vocab_sense.entry_id = matched_sources.entry_id
+      AND miscellaneous.sense_id = vocab_sense.id
+), categories AS (
+    SELECT entry_id, category FROM name_categories
+    UNION ALL
+    SELECT entry_id, 'kanji-dojo' AS category FROM matched_sources WHERE is_original = 1
+    UNION ALL
+    SELECT entry_id, 'unclass' AS category FROM matched_sources
+    WHERE is_original = 0 AND entry_id NOT IN (SELECT entry_id FROM name_categories)
+    UNION ALL
+    SELECT entry_id, 'selected' AS category FROM matching_entries
+    WHERE instr('' || :selectedIds, ',' || entry_id || ',') > 0
+)
+SELECT category, COUNT(DISTINCT entry_id) AS word_count
+FROM categories
+GROUP BY category;
+
+getFilteredVocabReadingsWithText:
+WITH kanji AS (
+    SELECT entry_id, element_id, reading, priority, 0 AS isKana
+    FROM vocab_kanji_element WHERE reading LIKE '%' || :text || '%'
+), kana AS (
+    SELECT entry_id, element_id, reading, priority, 1 AS isKana
+    FROM vocab_kana_element WHERE reading LIKE '%' || :text || '%'
+), combined AS (
+    SELECT * FROM kanji UNION SELECT * FROM kana
+), grouped AS (
+    SELECT * FROM combined GROUP BY entry_id ORDER BY element_id
+)
+SELECT grouped.entry_id, grouped.reading, grouped.isKana, COUNT(*) AS result_count
+FROM grouped
+LEFT JOIN jmnedict_entry AS name ON name.entry_id = grouped.entry_id
+LEFT JOIN additional_station_entry AS station ON station.entry_id = grouped.entry_id
+WHERE instr('' || :selectedIds, ',' || grouped.entry_id || ',') > 0
+   OR CASE WHEN name.entry_id IS NULL AND station.entry_id IS NULL
+           THEN instr('' || :categories, ',kanji-dojo,') > 0
+           ELSE EXISTS (
+                SELECT 1
+                FROM vocab_sense
+                JOIN vocab_sense_miscellaneous ON vocab_sense_miscellaneous.sense_id = vocab_sense.id
+                WHERE vocab_sense.entry_id = grouped.entry_id
+                  AND instr('' || :categories, ',' || vocab_sense_miscellaneous.miscellaneous_info || ',') > 0
+           ) OR (
+                instr('' || :categories, ',unclass,') > 0 AND NOT EXISTS (
+                    SELECT 1
+                    FROM vocab_sense
+                    JOIN vocab_sense_miscellaneous ON vocab_sense_miscellaneous.sense_id = vocab_sense.id
+                    WHERE vocab_sense.entry_id = grouped.entry_id
+                )
+           )
+      END
+-- Counting and paging use the same filters. The count groups all matches into one row.
+GROUP BY CASE WHEN :countOnly = 1 THEN 0 ELSE grouped.entry_id END
+ORDER BY grouped.priority IS NULL, grouped.priority, grouped.element_id, grouped.entry_id
+LIMIT :offset, :limit;
+
 getKanjiVocabularyHeadwords:
 WITH matching_spellings AS (
     SELECT entry_id, MIN(element_id) AS first_element_id

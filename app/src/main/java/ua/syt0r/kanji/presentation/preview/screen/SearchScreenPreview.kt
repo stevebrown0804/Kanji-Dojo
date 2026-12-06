@@ -19,6 +19,7 @@ private fun GenericPreview(
             state = rememberUpdatedState(screenState),
             radicalsState = rememberUpdatedState(RadicalSearchState.random()),
             onSubmitInput = {},
+            onVocabularyCategoryToggle = {},
             onRadicalsSectionExpanded = {},
             onRadicalsSelected = {},
             onCharacterClick = {},

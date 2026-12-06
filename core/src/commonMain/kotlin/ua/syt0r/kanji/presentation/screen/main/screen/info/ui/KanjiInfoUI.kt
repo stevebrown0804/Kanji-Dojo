@@ -39,6 +39,7 @@ import ua.syt0r.kanji.presentation.common.AppListItem
 import ua.syt0r.kanji.presentation.common.ExtraListSpacerState
 import ua.syt0r.kanji.presentation.common.Paginateable
 import ua.syt0r.kanji.presentation.common.resources.string.resolveString
+import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesDialog
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckRemovalPrompt
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiDeckTransferDialog
 import ua.syt0r.kanji.presentation.screen.main.screen.info.KanjiInfoVocabulary
@@ -150,10 +151,10 @@ fun KanjiInfoUI(
     )
 
     if (showCategories) {
-        KanjiVocabularyCategoriesDialog(
-            vocabulary = data.vocabulary,
-            selectedIds = selectedIds,
-            checkedCategories = checkedCategories,
+        VocabularyCategoriesDialog(
+            categoryCounts = data.vocabulary.categoryCounts +
+                (KanjiInfoVocabulary.SelectedCategory to data.vocabulary.selectedCount(selectedIds)),
+            checkedCategories = checkedCategories.toSet(),
             onToggle = { category ->
                 checkedCategories = if (category in checkedCategories) {
                     checkedCategories - category

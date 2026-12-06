@@ -1,4 +1,7 @@
 Part 1 [COMPLETE, I think]
+
+	* Should we update the integration of the new vocabular words in the Search page?  TBD
+	
 	
 Part 2 - Additions to the vocab. list in the user DB
 	Allow further additions to the user DB

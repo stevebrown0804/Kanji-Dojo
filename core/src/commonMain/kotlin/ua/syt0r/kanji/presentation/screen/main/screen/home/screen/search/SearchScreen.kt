@@ -18,6 +18,7 @@ fun SearchScreen(
         state = viewModel.state,
         radicalsState = viewModel.radicalsState,
         onSubmitInput = { viewModel.search(it) },
+        onVocabularyCategoryToggle = viewModel::toggleVocabularyCategory,
         onRadicalsSectionExpanded = { viewModel.loadRadicalsData() },
         onRadicalsSelected = { viewModel.radicalsSearch(it) },
         onCharacterClick = {

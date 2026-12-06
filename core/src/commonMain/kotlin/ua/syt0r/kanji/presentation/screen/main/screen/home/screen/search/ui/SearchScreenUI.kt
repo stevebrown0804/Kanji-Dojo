@@ -72,7 +72,10 @@ import ua.syt0r.kanji.presentation.common.JapaneseWordUI
 import ua.syt0r.kanji.presentation.common.isNearListEnd
 import ua.syt0r.kanji.presentation.common.rememberCollapsibleContainerState
 import ua.syt0r.kanji.presentation.common.resources.string.resolveString
+import ua.syt0r.kanji.presentation.common.theme.Dimens
 import ua.syt0r.kanji.presentation.common.trackItemPosition
+import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesButton
+import ua.syt0r.kanji.presentation.common.ui.VocabularyCategoriesDialog
 import ua.syt0r.kanji.presentation.common.ui.kanji.HighlightedMoji
 import ua.syt0r.kanji.presentation.dialog.SaveWordDialog
 import ua.syt0r.kanji.presentation.screen.main.screen.home.screen.search.SearchScreenContract
@@ -84,6 +87,7 @@ fun SearchScreenUI(
     state: State<ScreenState>,
     radicalsState: State<RadicalSearchState>,
     onSubmitInput: (String) -> Unit,
+    onVocabularyCategoryToggle: (String) -> Unit,
     onRadicalsSectionExpanded: () -> Unit,
     onRadicalsSelected: (Set<String>) -> Unit,
     onCharacterClick: (String) -> Unit,
@@ -100,6 +104,7 @@ fun SearchScreenUI(
     val selectedRadicalsState = rememberSaveable() {
         mutableStateOf(emptySet<String>())
     }
+    var showCategories by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         snapshotFlow { inputState.value }
@@ -108,6 +113,16 @@ fun SearchScreenUI(
         snapshotFlow { selectedRadicalsState.value }
             .onEach { onRadicalsSelected(it) }
             .launchIn(this)
+    }
+
+    if (showCategories) {
+        VocabularyCategoriesDialog(
+            categoryCounts = state.value.categoryCounts,
+            checkedCategories = state.value.checkedCategories,
+            onToggle = onVocabularyCategoryToggle,
+            onDismiss = { showCategories = false },
+            showAllCategories = inputState.value.text.isEmpty()
+        )
     }
 
     ModalBottomSheetLayout(
@@ -137,17 +152,24 @@ fun SearchScreenUI(
             val searchContainerState = rememberCollapsibleContainerState()
 
             CollapsibleContainer(searchContainerState) {
-                InputSection(
-                    inputState = inputState,
-                    onOpenRadicalSearch = {
-                        coroutineScope.launch {
-                            sheetState.show()
-                            onRadicalsSectionExpanded()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                        .align(Alignment.CenterHorizontally)
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    InputSection(
+                        inputState = inputState,
+                        onOpenRadicalSearch = {
+                            coroutineScope.launch {
+                                sheetState.show()
+                                onRadicalsSectionExpanded()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    VocabularyCategoriesButton(
+                        onClick = { showCategories = true },
+                        modifier = Modifier.align(Alignment.End)
+                            .padding(horizontal = Dimens.ContentPadding)
+                            .padding(bottom = Dimens.SpacingSmall)
+                    )
+                }
             }
 
             Box(
@@ -201,7 +223,8 @@ private fun InputSection(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp, horizontal = 20.dp)
+            .padding(horizontal = Dimens.ContentPadding)
+            .padding(top = Dimens.ContentPaddingSmall, bottom = Dimens.SpacingSmall)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant),
         verticalAlignment = Alignment.CenterVertically
